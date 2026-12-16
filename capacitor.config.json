@@ -1,0 +1,8 @@
+{
+  "appId": "com.gamingcafe.tycoon3d",
+  "appName": "Gaming Cafe Tycoon 3D",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

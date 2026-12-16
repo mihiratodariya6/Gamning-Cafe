@@ -1205,3 +1205,11 @@ html, body {
   width: 0%;
   background: linear-gradient(90deg, #22ff88, #00e5ff);
 }
+
+body.has-banner .bottom-dock {
+  bottom: 72px;
+}
+
+body.has-banner #hint-toast {
+  bottom: 146px;
+}
