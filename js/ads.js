@@ -49,13 +49,13 @@ const AdsManager = {
     if (!this.isNative || !this.adMob) return;
     try {
       await this.adMob.showBanner({
-        document.body.classList.add("has-banner");
         adId: this.CONFIG.bannerId,
         adSize: "ADAPTIVE_BANNER",
         position: "BOTTOM_CENTER",
         margin: 0,
         isTesting: this.CONFIG.testingMode
       });
+      document.body.classList.add("has-banner");
     } catch {}
   },
 
