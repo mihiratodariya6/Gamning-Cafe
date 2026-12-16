@@ -8,7 +8,7 @@ const Entities = {
   cashierTimer: 0,
 
   outsideVip: null,
-  vipSpawnTimer: 15,
+  vipSpawnTimer: 16,
   vipModalOpen: false,
 
   technician: {
@@ -30,7 +30,7 @@ const Entities = {
     this.spawnTimer = 0.4;
     this.cashierTimer = 0;
     this.outsideVip = null;
-    this.vipSpawnTimer = 15;
+    this.vipSpawnTimer = 16;
     this.vipModalOpen = false;
     this.technician = {
       x: 0.6,
@@ -80,6 +80,7 @@ const Entities = {
 
     const spot = GAME_CONFIG.QUEUE_SPOTS[qCount];
     const color = this.SHIRT_COLORS[Math.floor(Math.random() * this.SHIRT_COLORS.length)];
+    const maxPatience = GameState.getCounterPatience();
 
     this.customers.push({
       id: this.nextId++,
@@ -93,12 +94,12 @@ const Entities = {
       color,
       state: "walking_to_queue",
       queueIndex: qCount,
-      patience: GAME_CONFIG.PATIENCE_SECONDS,
-      maxPatience: GAME_CONFIG.PATIENCE_SECONDS,
+      patience: maxPatience,
+      maxPatience: maxPatience,
       patienceActive: false,
       stationId: null,
       playProgress: 0,
-      playDuration: 15
+      playDuration: 35
     });
   },
 
@@ -185,7 +186,6 @@ const Entities = {
     front.queueIndex = -1;
     front.patienceActive = false;
     front.playProgress = 0;
-    // Uses this setup's upgradeable play duration (slow at start -> fast after upgrades)
     front.playDuration = GameState.getStationPlayTime(freeStation.id);
     front.tx = cfg.seatX;
     front.tz = cfg.seatZ;
@@ -205,21 +205,6 @@ const Entities = {
     SoundFX.playCool();
     Renderer.spawnBurst(cfg.x, cfg.z, 0x38bdf8, 10);
     this.addFloatingText(cfg.x, cfg.z, "❄️ COOLED!", "#38bdf8");
-    return true;
-  },
-
-  boostStation(stationId) {
-    const custId = this.occupiedStations[stationId];
-    if (!custId) return false;
-    const cust = this.customers.find((c) => c.id === custId && c.state === "playing");
-    if (!cust) return false;
-
-    // Modest manual tap boost so Speed Upgrades stay valuable
-    cust.playProgress += cust.playDuration * 0.10;
-    const cfg = GAME_CONFIG.STATIONS[stationId];
-    SoundFX.playBoost();
-    Renderer.spawnBurst(cfg.x, cfg.z, 0xff4d94, 5);
-    this.addFloatingText(cfg.x, cfg.z, "⚡ FASTER!", "#ff4d94");
     return true;
   },
 
@@ -244,8 +229,8 @@ const Entities = {
   update(dt) {
     // 1. Spawn regular gamers
     const wifiLvl = GameState.data.cafe.wifi;
-    const zoneBonus = GameState.data.expansions.zone2 ? 0.5 : 0;
-    const spawnInterval = Math.max(0.95, 3.4 - wifiLvl * 0.28 - zoneBonus);
+    const zoneBonus = GameState.data.expansions.zone2 ? 0.6 : 0;
+    const spawnInterval = Math.max(1.2, 4.2 - wifiLvl * 0.35 - zoneBonus);
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnCustomer();
@@ -279,7 +264,7 @@ const Entities = {
       this.updateTechnician(dt, techLvl);
     }
 
-    // 5. Update Customers + 15-Second Counter Patience Rule
+    // 5. Update Customers + Upgradeable Counter Patience Rule
     for (let i = this.customers.length - 1; i >= 0; i--) {
       const c = this.customers[i];
 
@@ -289,7 +274,9 @@ const Entities = {
           c.state = "waiting_counter";
           c.rotY = Math.PI;
           if (c.queueIndex === 0) {
-            c.patience = GAME_CONFIG.PATIENCE_SECONDS;
+            const maxP = GameState.getCounterPatience();
+            c.patience = maxP;
+            c.maxPatience = maxP;
             c.patienceActive = true;
           }
         }

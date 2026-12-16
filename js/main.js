@@ -66,7 +66,7 @@
       { passive: true }
     );
 
-    // Strict No Offline Earning: pause simulation completely when hidden
+    // Strict No Offline Earning
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         GameState.save();
@@ -101,10 +101,9 @@
       return;
     }
 
+    // Only cools overheated setups — tapping while playing no longer boosts speed
     if (st.needsClean) {
       Entities.cleanStation(stationId);
-    } else if (Entities.occupiedStations[stationId]) {
-      Entities.boostStation(stationId);
     }
   }
 

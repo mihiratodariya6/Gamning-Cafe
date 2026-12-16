@@ -2,13 +2,13 @@ const GAME_CONFIG = {
   SAVE_KEY: "neon_gaming_cafe_3d_v2",
   MAX_QUEUE: 5,
 
-  // 15-second rule: starts ONLY when customer reaches front of cash counter
-  PATIENCE_SECONDS: 15,
+  // Base counter waiting time: 20s (upgradeable up to 45s in Expand/Upgrades)
+  PATIENCE_SECONDS: 20,
 
   // Outside VIP Sponsor config
   VIP_SPAWN_POS: { x: 11.5, z: 7.2 },
   VIP_WAIT_POS: { x: 4.9, z: 7.2 },
-  VIP_SPAWN_INTERVAL: 28,
+  VIP_SPAWN_INTERVAL: 30,
   VIP_WAIT_SECONDS: 22,
 
   // Room World Coordinates
@@ -29,13 +29,13 @@ const GAME_CONFIG = {
       id: "zone2",
       name: "Pro Streaming & Esports Wing",
       desc: "Doubles cafe floor size + unlocks 4 Pro Setups",
-      baseCost: 12000,
+      baseCost: 14000,
       x: 8.65,
       z: 0
     }
   },
 
-  // Slow starting play times — upgrade Speed on each setup to make sessions faster!
+  // Slow start -> Speed upgrades lower time smoothly (minimum 15s-22s at Max)
   STATIONS: [
     // --- ZONE 1 (Main Cafe) ---
     {
@@ -50,11 +50,11 @@ const GAME_CONFIG = {
       rotY: 0,
       sitRotY: Math.PI,
       unlockCost: 0,
-      baseUpgradeCost: 50,
-      baseSpeedCost: 60,
-      baseIncome: 15,
-      basePlayTime: 15.0,
-      minPlayTime: 4.0,
+      baseUpgradeCost: 60,
+      baseSpeedCost: 75,
+      baseIncome: 25,
+      basePlayTime: 35.0,
+      minPlayTime: 15.0,
       speedMaxLevel: 10,
       color: 0x38bdf8
     },
@@ -69,12 +69,12 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 130,
-      baseUpgradeCost: 90,
-      baseSpeedCost: 105,
-      baseIncome: 24,
-      basePlayTime: 16.0,
-      minPlayTime: 4.2,
+      unlockCost: 140,
+      baseUpgradeCost: 110,
+      baseSpeedCost: 130,
+      baseIncome: 40,
+      basePlayTime: 38.0,
+      minPlayTime: 15.0,
       speedMaxLevel: 10,
       color: 0x38bdf8
     },
@@ -89,12 +89,12 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 480,
-      baseUpgradeCost: 220,
-      baseSpeedCost: 250,
-      baseIncome: 52,
-      basePlayTime: 18.0,
-      minPlayTime: 4.5,
+      unlockCost: 520,
+      baseUpgradeCost: 260,
+      baseSpeedCost: 300,
+      baseIncome: 85,
+      basePlayTime: 42.0,
+      minPlayTime: 16.0,
       speedMaxLevel: 10,
       color: 0xc084fc
     },
@@ -109,12 +109,12 @@ const GAME_CONFIG = {
       seatZ: -1.1,
       rotY: Math.PI / 2,
       sitRotY: -Math.PI / 2,
-      unlockCost: 1200,
-      baseUpgradeCost: 450,
-      baseSpeedCost: 500,
-      baseIncome: 88,
-      basePlayTime: 18.5,
-      minPlayTime: 4.5,
+      unlockCost: 1350,
+      baseUpgradeCost: 520,
+      baseSpeedCost: 580,
+      baseIncome: 140,
+      basePlayTime: 45.0,
+      minPlayTime: 16.0,
       speedMaxLevel: 10,
       color: 0xa855f7
     },
@@ -129,12 +129,12 @@ const GAME_CONFIG = {
       seatZ: 1.55,
       rotY: Math.PI / 2,
       sitRotY: -Math.PI / 2,
-      unlockCost: 3000,
-      baseUpgradeCost: 950,
-      baseSpeedCost: 1050,
-      baseIncome: 175,
-      basePlayTime: 20.0,
-      minPlayTime: 5.0,
+      unlockCost: 3400,
+      baseUpgradeCost: 1100,
+      baseSpeedCost: 1200,
+      baseIncome: 270,
+      basePlayTime: 50.0,
+      minPlayTime: 18.0,
       speedMaxLevel: 10,
       color: 0x00e5ff
     },
@@ -149,12 +149,12 @@ const GAME_CONFIG = {
       seatZ: -0.2,
       rotY: 0,
       sitRotY: 0,
-      unlockCost: 6800,
-      baseUpgradeCost: 1900,
-      baseSpeedCost: 2100,
-      baseIncome: 340,
-      basePlayTime: 22.0,
-      minPlayTime: 5.5,
+      unlockCost: 7500,
+      baseUpgradeCost: 2200,
+      baseSpeedCost: 2400,
+      baseIncome: 520,
+      basePlayTime: 55.0,
+      minPlayTime: 18.0,
       speedMaxLevel: 10,
       color: 0xff2e97
     },
@@ -171,12 +171,12 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 15000,
-      baseUpgradeCost: 3800,
-      baseSpeedCost: 4200,
-      baseIncome: 620,
-      basePlayTime: 22.0,
-      minPlayTime: 5.5,
+      unlockCost: 16000,
+      baseUpgradeCost: 4200,
+      baseSpeedCost: 4600,
+      baseIncome: 900,
+      basePlayTime: 58.0,
+      minPlayTime: 20.0,
       speedMaxLevel: 10,
       color: 0xff2e97
     },
@@ -191,12 +191,12 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 28000,
-      baseUpgradeCost: 6800,
-      baseSpeedCost: 7500,
-      baseIncome: 1050,
-      basePlayTime: 23.0,
-      minPlayTime: 5.5,
+      unlockCost: 30000,
+      baseUpgradeCost: 7500,
+      baseSpeedCost: 8200,
+      baseIncome: 1500,
+      basePlayTime: 60.0,
+      minPlayTime: 20.0,
       speedMaxLevel: 10,
       color: 0x00f0ff
     },
@@ -211,12 +211,12 @@ const GAME_CONFIG = {
       seatZ: 0.85,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 55000,
-      baseUpgradeCost: 12500,
-      baseSpeedCost: 13500,
-      baseIncome: 1850,
-      basePlayTime: 24.0,
-      minPlayTime: 6.0,
+      unlockCost: 58000,
+      baseUpgradeCost: 13500,
+      baseSpeedCost: 14500,
+      baseIncome: 2600,
+      basePlayTime: 65.0,
+      minPlayTime: 22.0,
       speedMaxLevel: 10,
       color: 0xff4757
     },
@@ -231,12 +231,12 @@ const GAME_CONFIG = {
       seatZ: 2.65,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 110000,
-      baseUpgradeCost: 24000,
-      baseSpeedCost: 26000,
-      baseIncome: 3500,
-      basePlayTime: 26.0,
-      minPlayTime: 6.5,
+      unlockCost: 115000,
+      baseUpgradeCost: 26000,
+      baseSpeedCost: 28000,
+      baseIncome: 4800,
+      basePlayTime: 70.0,
+      minPlayTime: 22.0,
       speedMaxLevel: 10,
       color: 0xfacc15
     }
@@ -246,39 +246,46 @@ const GAME_CONFIG = {
     {
       id: "cashier",
       name: "Auto Cashier",
-      desc: "Checks in gamers fast before 15s timer runs out",
-      baseCost: 250,
+      desc: "Checks in gamers automatically before counter timer ends",
+      baseCost: 280,
       maxLevel: 6
     },
     {
       id: "technician",
       name: "Cafe Technician",
       desc: "Automatically cools overheated setups across all zones",
-      baseCost: 550,
+      baseCost: 600,
       maxLevel: 6
     }
   ],
 
   CAFE_UPGRADES: [
     {
+      id: "patience",
+      name: "Waiting Lounge (Counter Timer)",
+      desc: "+5s extra waiting time at cash counter (20s up to 45s)",
+      baseCost: 160,
+      maxLevel: 5
+    },
+    {
       id: "wifi",
       name: "Fiber Wi-Fi Router",
       desc: "Gamers arrive faster + installs router on wall",
-      baseCost: 180,
+      baseCost: 200,
       maxLevel: 8
     },
     {
       id: "ac",
       name: "Split AC Cooling",
       desc: "+10% earnings per session + installs AC on wall",
-      baseCost: 350,
+      baseCost: 380,
       maxLevel: 10
     },
     {
       id: "snacks",
       name: "Energy Drinks Machine",
       desc: "Chance for +40% bonus tip + adds vending machine",
-      baseCost: 750,
+      baseCost: 800,
       maxLevel: 6
     }
   ]

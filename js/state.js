@@ -20,6 +20,7 @@ const GameState = {
         technician: 0
       },
       cafe: {
+        patience: 0,
         wifi: 0,
         ac: 0,
         snacks: 0
@@ -78,7 +79,6 @@ const GameState = {
     return true;
   },
 
-  // Counts total upgrades purchased so upgrade prices rise steadily (NO earnings boost!)
   getTotalUpgradesCount() {
     let total = 0;
     this.data.stations.forEach((st) => {
@@ -87,12 +87,17 @@ const GameState = {
       }
     });
     total += this.data.staff.cashier + this.data.staff.technician;
-    total += this.data.cafe.wifi + this.data.cafe.ac + this.data.cafe.snacks;
+    total += this.data.cafe.patience + this.data.cafe.wifi + this.data.cafe.ac + this.data.cafe.snacks;
     return total;
   },
 
   getUpgradePriceFactor() {
     return 1 + this.getTotalUpgradesCount() * 0.025;
+  },
+
+  // Upgradeable Cash Counter waiting patience: 20s -> 45s
+  getCounterPatience() {
+    return GAME_CONFIG.PATIENCE_SECONDS + (this.data.cafe.patience || 0) * 5;
   },
 
   isStationZoneUnlocked(stationId) {
@@ -112,7 +117,6 @@ const GameState = {
     return cfg.unlockCost;
   },
 
-  // Price rises steeply per upgrade + gently with total cafe upgrades
   getStationUpgradeCost(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
     const st = this.data.stations[stationId];
@@ -129,7 +133,7 @@ const GameState = {
     );
   },
 
-  // Play duration starts slow & decreases smoothly as you upgrade Speed
+  // Play time starts slow (35s-70s) and reduces to minPlayTime (15s-22s) at Max Speed
   getStationPlayTime(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
     const st = this.data.stations[stationId];
@@ -139,7 +143,6 @@ const GameState = {
     return Number(time.toFixed(1));
   },
 
-  // Earnings depend STRICTLY on this station's Income upgrade + AC upgrade (Zero level boost)
   getStationIncome(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
     const st = this.data.stations[stationId];
@@ -160,7 +163,6 @@ const GameState = {
     return Math.floor(cfg.baseCost * Math.pow(1.8, lvl) * this.getUpgradePriceFactor());
   },
 
-  // Balanced VIP reward: ~3.5x total income of currently unlocked setups
   getVipAdReward() {
     let activeIncomeSum = 0;
     this.data.stations.forEach((st) => {
@@ -168,7 +170,7 @@ const GameState = {
         activeIncomeSum += this.getStationIncome(st.id);
       }
     });
-    return Math.max(85, Math.round(activeIncomeSum * 3.5));
+    return Math.max(90, Math.round(activeIncomeSum * 3.0));
   },
 
   formatCash(num) {
