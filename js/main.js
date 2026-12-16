@@ -36,19 +36,27 @@
       isDragging = false;
 
       if (movedDist < 10) {
-        if (!UI.drawerEl.classList.contains("hidden")) {
-          UI.closeDrawer();
-        }
         const hit = Renderer.pickObject(e.clientX, e.clientY);
-        if (!hit) return;
+
+        if (!hit) {
+          UI.closeDrawer();
+          UI.closeStationSheet();
+          return;
+        }
 
         if (hit.type === "counter") {
+          UI.closeDrawer();
+          UI.closeStationSheet();
           Entities.checkInFrontCustomer(true);
         } else if (hit.type === "station") {
           handleStationTap(hit.id);
         } else if (hit.type === "expand") {
+          UI.closeDrawer();
+          UI.closeStationSheet();
           UI.buyZone2Expansion();
         } else if (hit.type === "vip") {
+          UI.closeDrawer();
+          UI.closeStationSheet();
           UI.openVipModal();
         }
       }
@@ -101,9 +109,11 @@
       return;
     }
 
-    // Only cools overheated setups — tapping while playing no longer boosts speed
+    // If overheated, cool it first; otherwise open THIS setup's individual Parts Upgrade menu
     if (st.needsClean) {
       Entities.cleanStation(stationId);
+    } else {
+      UI.openStationSheet(stationId);
     }
   }
 

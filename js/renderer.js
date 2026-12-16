@@ -149,7 +149,7 @@ const Renderer = {
 
     this.patienceTextEl = document.createElement("div");
     this.patienceTextEl.className = "patience-text";
-    this.patienceTextEl.textContent = "⏱️ 15s";
+    this.patienceTextEl.textContent = "⏱️ 20s";
 
     const bar = document.createElement("div");
     bar.className = "patience-bar";
@@ -291,14 +291,13 @@ const Renderer = {
       tagEl.className = "world-tag";
       this.overlay.appendChild(tagEl);
 
-      // Playing Progress Bar + Live Remaining Seconds
       const playWrap = document.createElement("div");
       playWrap.className = "play-wrap";
       playWrap.style.display = "none";
 
       const playTimeText = document.createElement("div");
       playTimeText.className = "play-time-text";
-      playTimeText.textContent = "🎮 15s";
+      playTimeText.textContent = "🎮 35s";
 
       const progWrap = document.createElement("div");
       progWrap.className = "world-progress";
@@ -315,8 +314,14 @@ const Renderer = {
         root,
         lockedGroup,
         unlockedGroup: built.unlockedGroup,
+        tableMat: built.tableMat,
+        chairMat: built.chairMat,
+        gearMat: built.gearMat,
+        rigMat: built.rigMat,
         screenMat: built.screenMat,
         rgbStripMat: built.rgbStripMat,
+        deskTrimMesh: built.deskTrimMesh,
+        extraMonitorGroup: built.extraMonitorGroup,
         popScale: 1,
         tagEl,
         playWrap,
@@ -337,7 +342,7 @@ const Renderer = {
 
   triggerPop(stationId) {
     const view = this.stationViews[stationId];
-    if (view) view.popScale = 0.2;
+    if (view) view.popScale = 0.25;
   },
 
   triggerZone2Pop() {
@@ -358,6 +363,11 @@ const Renderer = {
       view.root.visible = zoneOpen;
       view.lockedGroup.visible = zoneOpen && !st.unlocked;
       view.unlockedGroup.visible = zoneOpen && st.unlocked;
+
+      // Apply this station's individual 3D part visual upgrades!
+      if (st.unlocked) {
+        CafeModels.applyStationPartVisuals(view, st, cfg);
+      }
     });
 
     this.cashierMesh.visible = GameState.data.staff.cashier > 0;
@@ -477,7 +487,7 @@ const Renderer = {
       if (st.unlocked && view.screenMat) {
         if (st.needsClean) {
           view.screenMat.color.setHex(Math.sin(this.time * 12) > 0 ? 0xff2e55 : 0x550011);
-        } else if (cfg.type === "rgb" || cfg.type === "streamer") {
+        } else if (cfg.type === "rgb" || cfg.type === "streamer" || (st.parts.rig || 1) >= 4) {
           const hue = (this.time * 0.25 + cfg.id * 0.2) % 1;
           view.screenMat.color.setHSL(hue, 0.95, 0.6);
           if (view.rgbStripMat) view.rgbStripMat.color.setHSL((hue + 0.3) % 1, 0.95, 0.6);
@@ -526,7 +536,7 @@ const Renderer = {
       }
     });
 
-    // 4. Counter 15s Patience Timer & Check-In Alert
+    // 4. Counter Patience Timer & Check-In Alert
     const frontCustomer = Entities.customers.find(
       (c) => c.state === "waiting_counter" && c.queueIndex === 0
     );
@@ -541,7 +551,7 @@ const Renderer = {
       this.patienceTextEl.textContent = `⏱️ ${secs}s`;
       this.patienceFillEl.style.width = pct + "%";
       this.patienceFillEl.className =
-        "patience-fill" + (secs <= 5 ? " danger" : secs <= 9 ? " warn" : "");
+        "patience-fill" + (secs <= 5 ? " danger" : secs <= 10 ? " warn" : "");
 
       if (GameState.data.staff.cashier === 0) {
         const cPos = this.projectToScreen(GAME_CONFIG.COUNTER.x, 1.95, GAME_CONFIG.COUNTER.z);

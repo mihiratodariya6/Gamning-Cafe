@@ -1,8 +1,13 @@
 const CafeModels = {
+  // Visual upgrade color palettes (Lv.1 Basic -> Lv.6 Legend Gold)
+  TIER_TABLE_COLORS: [0xdbeafe, 0x334155, 0x1e1b4b, 0x3b0764, 0x111827, 0x422006],
+  TIER_CHAIR_COLORS: [0x2596ff, 0x06d6a0, 0xff2e97, 0xa855f7, 0xff4757, 0xfacc15],
+  TIER_GEAR_COLORS: [0x94a3b8, 0x38bdf8, 0x22ff88, 0xff2e97, 0xc084fc, 0xfacc15],
+  TIER_RIG_COLORS: [0x1f2937, 0x1e293b, 0x312e81, 0x581c87, 0x0f172a, 0x713f12],
+
   buildEnvironment(scene) {
     const env = new THREE.Group();
 
-    // Wide ground plaza accommodating Zone 1 + Zone 2 expansion
     const ground = new THREE.Mesh(
       new THREE.BoxGeometry(36, 0.5, 28),
       new THREE.MeshStandardMaterial({ color: 0x1a2238, roughness: 0.9 })
@@ -11,7 +16,6 @@ const CafeModels = {
     ground.receiveShadow = true;
     env.add(ground);
 
-    // Grass base
     const grass = new THREE.Mesh(
       new THREE.BoxGeometry(24, 0.12, 17),
       new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.85 })
@@ -20,7 +24,6 @@ const CafeModels = {
     grass.receiveShadow = true;
     env.add(grass);
 
-    // Concrete Sidewalks
     const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
     const frontWalk = new THREE.Mesh(new THREE.BoxGeometry(24, 0.14, 2.3), walkMat);
     frontWalk.position.set(3.2, -0.26, 7.25);
@@ -32,7 +35,6 @@ const CafeModels = {
     rightWalk.receiveShadow = true;
     env.add(rightWalk);
 
-    // Asphalt Road
     const road = new THREE.Mesh(
       new THREE.BoxGeometry(36, 0.08, 3.8),
       new THREE.MeshStandardMaterial({ color: 0x1e2433, roughness: 0.9 })
@@ -41,7 +43,6 @@ const CafeModels = {
     road.receiveShadow = true;
     env.add(road);
 
-    // Yellow road lane stripes
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     for (let sx = -11; sx <= 17; sx += 2.6) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 0.14), stripeMat);
@@ -49,11 +50,9 @@ const CafeModels = {
       env.add(dash);
     }
 
-    // Streetlamps
     this.addStreetLamp(env, -4.2, 7.7);
     this.addStreetLamp(env, 12.2, 7.7);
 
-    // Outdoor Neon Cafe Pylon Sign near entrance
     const pylon = new THREE.Group();
     const stand = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 2.7, 0.35),
@@ -78,7 +77,6 @@ const CafeModels = {
     pylon.position.set(2.2, -0.2, 7.4);
     env.add(pylon);
 
-    // Outdoor Trees placed neatly around full expanded campus
     this.addOutdoorTree(env, 13.8, -3.8);
     this.addOutdoorTree(env, 13.8, 2.2);
     this.addOutdoorTree(env, -6.9, 6.8);
@@ -237,12 +235,10 @@ const CafeModels = {
     this.addPlant(scene, -4.6, 5.1);
   },
 
-  // STEP 2: Zone 2 Expansion (Locked Construction Plot -> Expanded Pro Wing)
   buildZone2(scene, interactables) {
     const lockedGroup = new THREE.Group();
     const unlockedGroup = new THREE.Group();
 
-    // --- 1. LOCKED CONSTRUCTION PLOT ---
     const plotPad = new THREE.Mesh(
       new THREE.BoxGeometry(6.3, 0.1, 11.8),
       new THREE.MeshStandardMaterial({
@@ -262,7 +258,6 @@ const CafeModels = {
     wire.position.set(8.85, -0.12, 0);
     lockedGroup.add(wire);
 
-    // Cute Orange Construction Cones on the locked lot
     const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6b00, roughness: 0.4 });
     const coneBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
     [
@@ -281,7 +276,6 @@ const CafeModels = {
       lockedGroup.add(cb);
     });
 
-    // Generous Tap Hitbox to Expand Directly in 3D
     const expandHit = new THREE.Mesh(
       new THREE.BoxGeometry(6.4, 2.5, 11.8),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -291,7 +285,6 @@ const CafeModels = {
     lockedGroup.add(expandHit);
     interactables.push(expandHit);
 
-    // --- 2. UNLOCKED ZONE 2 PRO STREAMING & ESPORTS WING ---
     const slab = new THREE.Mesh(
       new THREE.BoxGeometry(6.7, 0.6, 12.2),
       new THREE.MeshStandardMaterial({ color: 0x1e253e, roughness: 0.7 })
@@ -300,7 +293,6 @@ const CafeModels = {
     slab.receiveShadow = true;
     unlockedGroup.add(slab);
 
-    // Pro Dark-Purple & Indigo Checkerboard Tiles
     const z2MatA = new THREE.MeshStandardMaterial({ color: 0x3b2f63, roughness: 0.6 });
     const z2MatB = new THREE.MeshStandardMaterial({ color: 0x2d244d, roughness: 0.6 });
     const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
@@ -314,7 +306,6 @@ const CafeModels = {
       }
     }
 
-    // Golden/Pink VIP Floor Trim separating Zone 1 & Zone 2
     const dividerStrip = new THREE.Mesh(
       new THREE.BoxGeometry(0.14, 0.06, 11.6),
       new THREE.MeshBasicMaterial({ color: 0xfacc15 })
@@ -322,7 +313,6 @@ const CafeModels = {
     dividerStrip.position.set(5.45, 0.02, 0);
     unlockedGroup.add(dividerStrip);
 
-    // Extended Back Wall + Gold/Pink Neon Strip
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x242d4a, roughness: 0.6 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.5 });
 
@@ -342,7 +332,6 @@ const CafeModels = {
     backNeon2.position.set(9.0, 2.95, -5.64);
     unlockedGroup.add(backNeon2);
 
-    // Championship Poster & Trophy Display on Zone 2 Back Wall
     this.addWallPoster(unlockedGroup, 8.4, 1.9, -5.65, 0, 0xfacc15, 0x9333ea);
     this.addPlant(unlockedGroup, 11.6, -4.8);
     this.addPlant(unlockedGroup, 11.6, 4.9);
@@ -561,19 +550,23 @@ const CafeModels = {
 
   buildStationMeshes(cfg) {
     const unlockedGroup = new THREE.Group();
-    let screenMat = null;
-    let rgbStripMat = null;
+    const partRefs = {
+      tableMat: null,
+      chairMat: null,
+      gearMat: null,
+      rigMat: null,
+      screenMat: null,
+      rgbStripMat: null,
+      deskTrimMesh: null,
+      extraMonitorGroup: null
+    };
 
     if (cfg.type === "pc" || cfg.type === "rgb" || cfg.type === "streamer" || cfg.type === "esports") {
       const isPro = cfg.type !== "pc";
-      const deskColor =
-        cfg.type === "esports" ? 0x111827 : cfg.type === "streamer" ? 0x2e1065 : cfg.type === "rgb" ? 0x1e1b4b : 0xf8fafc;
       const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
 
-      const tabletop = new THREE.Mesh(
-        new THREE.BoxGeometry(1.95, 0.1, 0.96),
-        new THREE.MeshStandardMaterial({ color: deskColor, roughness: 0.38 })
-      );
+      partRefs.tableMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 });
+      const tabletop = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.1, 0.96), partRefs.tableMat);
       tabletop.position.set(0, 0.74, -0.2);
       tabletop.castShadow = true;
       tabletop.receiveShadow = true;
@@ -593,65 +586,80 @@ const CafeModels = {
       pad.position.set(-0.12, 0.8, 0.02);
       unlockedGroup.add(pad);
 
-      const kb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.04, 0.18),
-        new THREE.MeshBasicMaterial({ color: cfg.color })
-      );
+      // Upgradeable Keyboard & Mouse
+      partRefs.gearMat = new THREE.MeshBasicMaterial({ color: cfg.color });
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.18), partRefs.gearMat);
       kb.position.set(-0.22, 0.82, 0.03);
       unlockedGroup.add(kb);
 
-      const mouse = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.04, 0.15),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
-      );
+      const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.15), partRefs.gearMat);
       mouse.position.set(0.22, 0.82, 0.04);
       unlockedGroup.add(mouse);
 
-      screenMat = new THREE.MeshBasicMaterial({ color: cfg.color });
-      const monCount = isPro ? 2 : 1;
-      for (let m = 0; m < monCount; m++) {
-        const mx = monCount === 2 ? (m === 0 ? -0.42 : 0.24) : -0.14;
-        const mStand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), legMat);
-        mStand.position.set(mx, 0.88, -0.4);
-        unlockedGroup.add(mStand);
+      // Monitor(s)
+      partRefs.screenMat = new THREE.MeshBasicMaterial({ color: cfg.color });
+      const mainX = isPro ? -0.42 : -0.14;
+      const mStand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), legMat);
+      mStand.position.set(mainX, 0.88, -0.4);
+      unlockedGroup.add(mStand);
 
-        const bezel = new THREE.Mesh(
-          new THREE.BoxGeometry(0.64, 0.44, 0.06),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a })
-        );
-        bezel.position.set(mx, 1.15, -0.38);
-        bezel.castShadow = true;
-        unlockedGroup.add(bezel);
-
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.36), screenMat);
-        scr.position.set(mx, 1.15, -0.34);
-        unlockedGroup.add(scr);
-      }
-
-      // PC Tower with Glowing Front RGB Fans
-      const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.56, 0.48),
-        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.25 })
+      const bezel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.64, 0.44, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
       );
-      tower.position.set(0.75, 1.07, -0.22);
+      bezel.position.set(mainX, 1.15, -0.38);
+      bezel.castShadow = true;
+      unlockedGroup.add(bezel);
+
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.36), partRefs.screenMat);
+      scr.position.set(mainX, 1.15, -0.34);
+      unlockedGroup.add(scr);
+
+      // Secondary Monitor (already on Pro rigs; unlocks at Monitor Lv.3+ on Normal PC!)
+      const extraMon = new THREE.Group();
+      const exX = isPro ? 0.24 : 0.32;
+      const exStand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), legMat);
+      exStand.position.set(exX, 0.88, -0.4);
+      extraMon.add(exStand);
+
+      const exBezel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, 0.4, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      );
+      exBezel.position.set(exX, 1.13, -0.38);
+      exBezel.rotation.y = -0.22;
+      exBezel.castShadow = true;
+      extraMon.add(exBezel);
+
+      const exScr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.32), partRefs.screenMat);
+      exScr.position.set(exX - 0.01, 1.13, -0.34);
+      exScr.rotation.y = -0.22;
+      extraMon.add(exScr);
+
+      unlockedGroup.add(extraMon);
+      partRefs.extraMonitorGroup = isPro ? null : extraMon;
+
+      // PC Tower + RGB Fans
+      partRefs.rigMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.25 });
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.56, 0.48), partRefs.rigMat);
+      tower.position.set(0.76, 1.07, -0.22);
       tower.castShadow = true;
       unlockedGroup.add(tower);
 
-      rgbStripMat = new THREE.MeshBasicMaterial({ color: cfg.color });
+      partRefs.rgbStripMat = new THREE.MeshBasicMaterial({ color: cfg.color });
       [0.92, 1.08, 1.24].forEach((fy) => {
-        const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10), rgbStripMat);
+        const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10), partRefs.rgbStripMat);
         fan.rotation.x = Math.PI / 2;
-        fan.position.set(0.75, fy, 0.03);
+        fan.position.set(0.76, fy, 0.03);
         unlockedGroup.add(fan);
       });
 
-      if (isPro) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.06, 0.05), rgbStripMat);
-        strip.position.set(0, 0.76, 0.29);
-        unlockedGroup.add(strip);
-      }
+      // Glowing Neon Desk Trim (unlocks visually at Table Lv.2+ on Normal PC)
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.06, 0.05), partRefs.rgbStripMat);
+      strip.position.set(0, 0.76, 0.29);
+      unlockedGroup.add(strip);
+      partRefs.deskTrimMesh = strip;
 
-      // Extra Detail: Glowing Ring Light + Studio Mic for Streamer Rigs
       if (cfg.type === "streamer") {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6), legMat);
         pole.position.set(-0.78, 1.15, -0.45);
@@ -665,7 +673,6 @@ const CafeModels = {
         unlockedGroup.add(ringLight);
       }
 
-      // Extra Detail: Glowing Golden Canopy Arch for Esports Pro Pod
       if (cfg.type === "esports") {
         const podBase = new THREE.Mesh(
           new THREE.BoxGeometry(2.35, 0.08, 2.35),
@@ -689,29 +696,24 @@ const CafeModels = {
         });
       }
 
-      const chairColor =
-        cfg.type === "esports" ? 0xfacc15 : cfg.type === "streamer" ? 0x00f0ff : cfg.type === "rgb" ? 0xff2e97 : 0x2596ff;
-      const chair = this.createGamingChair(chairColor);
-      chair.position.set(0, 0, 1.12);
-      unlockedGroup.add(chair);
+      const builtChair = this.createGamingChair(cfg.color);
+      builtChair.group.position.set(0, 0, 1.12);
+      unlockedGroup.add(builtChair.group);
+      partRefs.chairMat = builtChair.mat;
     } else if (cfg.type === "racing") {
-      // Racing Simulator Cockpit!
-      const chassis = new THREE.Mesh(
-        new THREE.BoxGeometry(1.15, 0.18, 2.1),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5 })
-      );
+      partRefs.tableMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45 });
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.18, 2.1), partRefs.tableMat);
       chassis.position.set(0, 0.1, 0.15);
       chassis.castShadow = true;
       unlockedGroup.add(chassis);
 
-      // Neon Red Underglow Strip
-      rgbStripMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
-      const glow = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 2.15), rgbStripMat);
+      partRefs.rgbStripMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 2.15), partRefs.rgbStripMat);
       glow.position.set(0, 0.04, 0.15);
       unlockedGroup.add(glow);
+      partRefs.deskTrimMesh = glow;
 
-      // Triple Racing Monitors
-      screenMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
+      partRefs.screenMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
       [-0.58, 0, 0.58].forEach((mx, idx) => {
         const bezel = new THREE.Mesh(
           new THREE.BoxGeometry(0.56, 0.44, 0.06),
@@ -721,34 +723,35 @@ const CafeModels = {
         bezel.rotation.y = idx === 0 ? 0.45 : idx === 2 ? -0.45 : 0;
         unlockedGroup.add(bezel);
 
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.36), screenMat);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.36), partRefs.screenMat);
         scr.position.set(mx, 1.05, idx === 1 ? -0.64 : -0.51);
         scr.rotation.y = idx === 0 ? 0.45 : idx === 2 ? -0.45 : 0;
         unlockedGroup.add(scr);
       });
 
-      // Steering Wheel Column
-      const wheel = new THREE.Mesh(
-        new THREE.TorusGeometry(0.18, 0.035, 8, 16),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a })
-      );
+      partRefs.gearMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 8, 16), partRefs.gearMat);
       wheel.position.set(0, 0.78, -0.2);
       unlockedGroup.add(wheel);
 
-      // Bucket Racing Seat
-      const seat = this.createGamingChair(0xff4757);
-      seat.position.set(0, 0.1, 0.45);
-      unlockedGroup.add(seat);
+      const builtSeat = this.createGamingChair(0xff4757);
+      builtSeat.group.position.set(0, 0.1, 0.45);
+      unlockedGroup.add(builtSeat.group);
+      partRefs.chairMat = builtSeat.mat;
     } else if (cfg.type === "ps5") {
-      const stand = new THREE.Mesh(
-        new THREE.BoxGeometry(2.05, 0.52, 0.65),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b })
-      );
+      partRefs.tableMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.52, 0.65), partRefs.tableMat);
       stand.position.set(0, 0.26, -0.35);
       stand.castShadow = true;
       unlockedGroup.add(stand);
 
-      screenMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+      partRefs.rgbStripMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.05), partRefs.rgbStripMat);
+      ledBar.position.set(0, 0.53, -0.02);
+      unlockedGroup.add(ledBar);
+      partRefs.deskTrimMesh = ledBar;
+
+      partRefs.screenMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
       const tv = new THREE.Mesh(
         new THREE.BoxGeometry(1.6, 0.92, 0.08),
         new THREE.MeshStandardMaterial({ color: 0x090d16 })
@@ -757,23 +760,14 @@ const CafeModels = {
       tv.castShadow = true;
       unlockedGroup.add(tv);
 
-      const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.8), screenMat);
+      const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.8), partRefs.screenMat);
       tvScreen.position.set(0, 1.15, -0.4);
       unlockedGroup.add(tvScreen);
 
-      const ps5 = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.44, 0.28),
-        new THREE.MeshStandardMaterial({ color: 0xffffff })
-      );
+      partRefs.rigMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const ps5 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.28), partRefs.rigMat);
       ps5.position.set(0.82, 0.74, -0.3);
       unlockedGroup.add(ps5);
-
-      const psLed = new THREE.Mesh(
-        new THREE.BoxGeometry(0.05, 0.38, 0.29),
-        new THREE.MeshBasicMaterial({ color: 0x00a8ff })
-      );
-      psLed.position.set(0.82, 0.74, -0.3);
-      unlockedGroup.add(psLed);
 
       const cTable = new THREE.Mesh(
         new THREE.BoxGeometry(0.95, 0.28, 0.45),
@@ -783,93 +777,125 @@ const CafeModels = {
       cTable.castShadow = true;
       unlockedGroup.add(cTable);
 
-      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.75 });
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.38, 0.85), sofaMat);
+      partRefs.gearMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      [-0.22, 0.22].forEach((gx) => {
+        const gp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.12), partRefs.gearMat);
+        gp.position.set(gx, 0.31, 0.5);
+        unlockedGroup.add(gp);
+      });
+
+      partRefs.chairMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.75 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.38, 0.85), partRefs.chairMat);
       seat.position.set(0, 0.19, 1.42);
       seat.castShadow = true;
       unlockedGroup.add(seat);
 
-      const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.56, 0.22), sofaMat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.56, 0.22), partRefs.chairMat);
       back.position.set(0, 0.52, 1.76);
       back.castShadow = true;
       unlockedGroup.add(back);
 
       [-0.78, 0.78].forEach((ax) => {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.85), sofaMat);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.85), partRefs.chairMat);
         arm.position.set(ax, 0.34, 1.42);
         arm.castShadow = true;
         unlockedGroup.add(arm);
       });
     } else if (cfg.type === "vr") {
-      const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.18, 1.28, 0.16, 22),
-        new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.35 })
-      );
+      partRefs.tableMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.35 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.28, 0.16, 22), partRefs.tableMat);
       base.position.y = 0.08;
       base.receiveShadow = true;
       unlockedGroup.add(base);
 
-      screenMat = new THREE.MeshBasicMaterial({ color: 0xff2e97 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.06, 10, 28), screenMat);
+      partRefs.screenMat = new THREE.MeshBasicMaterial({ color: 0xff2e97 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.06, 10, 28), partRefs.screenMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.17;
       unlockedGroup.add(ring);
 
-      const arch = new THREE.Mesh(
-        new THREE.TorusGeometry(1.16, 0.08, 10, 28, Math.PI),
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 })
-      );
+      partRefs.chairMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 });
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.08, 10, 28, Math.PI), partRefs.chairMat);
       arch.position.y = 0.15;
       arch.castShadow = true;
       unlockedGroup.add(arch);
 
+      partRefs.gearMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
       [-1.12, 1.12].forEach((px) => {
-        const pod = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.24, 0.16),
-          new THREE.MeshBasicMaterial({ color: 0x00f0ff })
-        );
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.16), partRefs.gearMat);
         pod.position.set(px, 0.55, 0);
         unlockedGroup.add(pod);
       });
     }
 
-    return { unlockedGroup, screenMat, rgbStripMat };
+    return { unlockedGroup, ...partRefs };
+  },
+
+  // Live 3D visual upgrades based on THIS station's individual part levels!
+  applyStationPartVisuals(view, st, cfg) {
+    if (!st || !st.parts) return;
+    const tLvl = (st.parts.table || 1) - 1;
+    const cLvl = (st.parts.chair || 1) - 1;
+    const gLvl = (st.parts.gear || 1) - 1;
+    const mLvl = (st.parts.monitor || 1) - 1;
+    const rLvl = (st.parts.rig || 1) - 1;
+
+    if (view.tableMat) {
+      view.tableMat.color.setHex(this.TIER_TABLE_COLORS[Math.min(5, tLvl)]);
+    }
+    if (view.chairMat) {
+      view.chairMat.color.setHex(this.TIER_CHAIR_COLORS[Math.min(5, cLvl)]);
+    }
+    if (view.gearMat) {
+      view.gearMat.color.setHex(this.TIER_GEAR_COLORS[Math.min(5, gLvl)]);
+    }
+    if (view.rigMat) {
+      view.rigMat.color.setHex(this.TIER_RIG_COLORS[Math.min(5, rLvl)]);
+    }
+    if (view.deskTrimMesh) {
+      // Neon desk trim appears once Table reaches Lv.2+ (always on for pro setups)
+      view.deskTrimMesh.visible = cfg.type !== "pc" || tLvl >= 1;
+    }
+    if (view.extraMonitorGroup) {
+      // Bonus 2nd monitor appears on Normal PC once Monitor part reaches Lv.3+!
+      view.extraMonitorGroup.visible = mLvl >= 2;
+    }
   },
 
   createGamingChair(colorHex) {
-    const g = new THREE.Group();
+    const group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x0f172a });
 
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.3, 0.32, 8), dark);
     base.position.y = 0.16;
-    g.add(base);
+    group.add(base);
 
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.12, 0.58), dark);
     seat.position.y = 0.36;
     seat.castShadow = true;
-    g.add(seat);
+    group.add(seat);
 
     const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.46), mat);
     cushion.position.y = 0.43;
-    g.add(cushion);
+    group.add(cushion);
 
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.78, 0.12), mat);
     back.position.set(0, 0.78, 0.24);
     back.castShadow = true;
-    g.add(back);
+    group.add(back);
 
     const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.15), dark);
     pillow.position.set(0, 1.02, 0.2);
-    g.add(pillow);
+    group.add(pillow);
 
     [-0.31, 0.31].forEach((ax) => {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.36), dark);
       arm.position.set(ax, 0.5, 0.02);
-      g.add(arm);
+      group.add(arm);
     });
 
-    return g;
+    return { group, mat };
   },
 
   buildUpgradeProps(scene) {

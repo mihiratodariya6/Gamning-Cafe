@@ -1,9 +1,15 @@
 const UI = {
   activeTab: null,
+  activeStationId: null,
   cashEl: null,
   drawerEl: null,
   titleEl: null,
   listEl: null,
+  stationSheetEl: null,
+  stNameEl: null,
+  stLvlEl: null,
+  stStatsEl: null,
+  stPartsListEl: null,
   soundBtn: null,
   vipModalEl: null,
   vipRewardEl: null,
@@ -19,6 +25,13 @@ const UI = {
     this.drawerEl = document.getElementById("shop-drawer");
     this.titleEl = document.getElementById("drawer-title");
     this.listEl = document.getElementById("shop-list");
+
+    this.stationSheetEl = document.getElementById("station-sheet");
+    this.stNameEl = document.getElementById("st-sheet-name");
+    this.stLvlEl = document.getElementById("st-sheet-lvl");
+    this.stStatsEl = document.getElementById("st-sheet-stats");
+    this.stPartsListEl = document.getElementById("st-parts-list");
+
     this.soundBtn = document.getElementById("sound-btn");
     this.vipModalEl = document.getElementById("vip-modal");
     this.vipRewardEl = document.getElementById("vip-reward-amount");
@@ -34,6 +47,7 @@ const UI = {
       btn.addEventListener("click", () => {
         SoundFX.unlock();
         const tab = btn.dataset.tab;
+        this.closeStationSheet();
         if (this.activeTab === tab && !this.drawerEl.classList.contains("hidden")) {
           this.closeDrawer();
         } else {
@@ -43,6 +57,7 @@ const UI = {
     });
 
     document.getElementById("close-drawer").addEventListener("click", () => this.closeDrawer());
+    document.getElementById("close-station-sheet").addEventListener("click", () => this.closeStationSheet());
 
     document.getElementById("vip-claim-btn").addEventListener("click", () => {
       Entities.claimOutsideVipBonus();
@@ -56,6 +71,8 @@ const UI = {
 
     document.getElementById("reset-btn").addEventListener("click", () => {
       if (confirm("Reset your 3D Gaming Cafe progress?")) {
+        this.closeStationSheet();
+        this.closeDrawer();
         GameState.reset();
         Entities.reset();
         Renderer.syncUpgrades();
@@ -65,6 +82,95 @@ const UI = {
     });
 
     this.renderAll();
+  },
+
+  openStationSheet(stationId) {
+    this.closeDrawer();
+    this.activeStationId = stationId;
+    this.stationSheetEl.classList.remove("hidden");
+    this.renderStationSheet();
+  },
+
+  closeStationSheet() {
+    this.activeStationId = null;
+    this.stationSheetEl.classList.add("hidden");
+  },
+
+  renderStationSheet() {
+    if (this.activeStationId === null) return;
+    const cfg = GAME_CONFIG.STATIONS[this.activeStationId];
+    const partsCfg = GameState.getStationPartsConfig(cfg.id);
+
+    const lvl = GameState.getStationLevel(cfg.id);
+    const maxLvl = GameState.getStationMaxLevel(cfg.id);
+    const income = GameState.getStationIncome(cfg.id);
+    const totalPct = GameState.getStationTotalIncomePct(cfg.id);
+    const playTime = GameState.getStationPlayTime(cfg.id);
+
+    this.stNameEl.textContent = cfg.name;
+    this.stLvlEl.textContent = lvl >= maxLvl ? "MAX LVL" : `LV. ${lvl} / ${maxLvl}`;
+    this.stStatsEl.innerHTML = `
+      <span>💵 $${GameState.formatCash(income)}/game (+${totalPct}%)</span>
+      <span>⏱️ ${playTime}s Play Time</span>
+    `;
+
+    this.stPartsListEl.innerHTML = "";
+
+    partsCfg.forEach((pCfg) => {
+      const pLvl = GameState.getPartLevel(cfg.id, pCfg.id);
+      const isMax = pLvl >= pCfg.maxLevel;
+      const tierName = GAME_CONFIG.PART_TIERS[Math.min(GAME_CONFIG.PART_TIERS.length - 1, pLvl - 1)];
+      const nextPct = GameState.getPartNextIncomePct(cfg.id, pCfg.id);
+      const cost = GameState.getPartUpgradeCost(cfg.id, pCfg.id);
+
+      const card = document.createElement("div");
+      card.className = "part-card";
+
+      const left = document.createElement("div");
+      left.className = "part-left";
+      left.innerHTML = `
+        <div class="part-icon-box">${pCfg.icon}</div>
+        <div class="card-info">
+          <div class="card-title">${pCfg.name} <span class="part-tier-tag">${tierName}</span></div>
+          <div class="card-sub">${
+            isMax
+              ? `Lv.${pLvl}/${pCfg.maxLevel} • Maxed Out`
+              : `Lv.${pLvl}/${pCfg.maxLevel} • Next: +${nextPct}% Cash &amp; Faster`
+          }</div>
+        </div>
+      `;
+
+      const btn = document.createElement("button");
+      btn.className = "buy-btn" + (isMax ? "" : " unlock-btn");
+      if (isMax) {
+        btn.textContent = "MAXED";
+        btn.disabled = true;
+      } else {
+        btn.textContent = `Up $${GameState.formatCash(cost)}`;
+        btn.dataset.cost = cost;
+        btn.disabled = GameState.data.cash < cost;
+        btn.addEventListener("click", () => {
+          const res = GameState.upgradeStationPart(cfg.id, pCfg.id);
+          if (res) {
+            SoundFX.playUnlock();
+            Renderer.syncUpgrades();
+            Renderer.triggerPop(cfg.id);
+            Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 14);
+            Entities.addFloatingText(
+              cfg.x,
+              cfg.z,
+              `${res.partCfg.icon} LV.${res.newLevel} (+${res.gainPct}%)`,
+              "#22ff88"
+            );
+            this.renderAll();
+          }
+        });
+      }
+
+      card.appendChild(left);
+      card.appendChild(btn);
+      this.stPartsListEl.appendChild(card);
+    });
   },
 
   openVipModal() {
@@ -93,7 +199,12 @@ const UI = {
 
   renderAll() {
     this.updateCash();
-    if (this.activeTab) this.renderShop();
+    if (this.activeTab && !this.drawerEl.classList.contains("hidden")) {
+      this.renderShop();
+    }
+    if (this.activeStationId !== null && !this.stationSheetEl.classList.contains("hidden")) {
+      this.renderStationSheet();
+    }
   },
 
   updateCash() {
@@ -109,10 +220,11 @@ const UI = {
       if (!GameState.isStationZoneUnlocked(cfg.id)) return false;
       const st = GameState.data.stations[cfg.id];
       if (!st.unlocked) return cash >= GameState.getStationUnlockCost(cfg.id);
-      const canInc = cash >= GameState.getStationUpgradeCost(cfg.id);
-      const canSpd =
-        st.speedLevel < cfg.speedMaxLevel && cash >= GameState.getStationSpeedCost(cfg.id);
-      return canInc || canSpd;
+      const partsCfg = GameState.getStationPartsConfig(cfg.id);
+      return partsCfg.some((p) => {
+        const lvl = GameState.getPartLevel(cfg.id, p.id);
+        return lvl < p.maxLevel && cash >= GameState.getPartUpgradeCost(cfg.id, p.id);
+      });
     });
 
     const canStaff = GAME_CONFIG.STAFF.some((cfg) => {
@@ -136,8 +248,7 @@ const UI = {
   },
 
   refreshButtonStates() {
-    const buttons = this.listEl.querySelectorAll(".buy-btn[data-cost]");
-    buttons.forEach((btn) => {
+    document.querySelectorAll(".buy-btn[data-cost]").forEach((btn) => {
       const cost = Number(btn.dataset.cost);
       btn.disabled = GameState.data.cash < cost;
     });
@@ -194,7 +305,30 @@ const UI = {
             }
           );
         } else {
-          this.appendDualStationCard(cfg, st);
+          // Clean single-button card that opens THIS setup's individual Parts Upgrade menu
+          const lvl = GameState.getStationLevel(cfg.id);
+          const maxLvl = GameState.getStationMaxLevel(cfg.id);
+          const income = GameState.getStationIncome(cfg.id);
+          const playTime = GameState.getStationPlayTime(cfg.id);
+
+          const card = document.createElement("div");
+          card.className = "shop-card";
+
+          const info = document.createElement("div");
+          info.className = "card-info";
+          info.innerHTML = `
+            <div class="card-title">${cfg.name} (Lv.${lvl}/${maxLvl})</div>
+            <div class="card-sub">💵 $${GameState.formatCash(income)}/game • ⏱️ ${playTime}s</div>
+          `;
+
+          const btn = document.createElement("button");
+          btn.className = "buy-btn parts-btn";
+          btn.textContent = "🔧 Parts";
+          btn.addEventListener("click", () => this.openStationSheet(cfg.id));
+
+          card.appendChild(info);
+          card.appendChild(btn);
+          this.listEl.appendChild(card);
         }
       });
     } else if (this.activeTab === "staff") {
@@ -253,72 +387,6 @@ const UI = {
         );
       });
     }
-  },
-
-  appendDualStationCard(cfg, st) {
-    const card = document.createElement("div");
-    card.className = "shop-card dual-card";
-
-    const income = GameState.getStationIncome(cfg.id);
-    const playTime = GameState.getStationPlayTime(cfg.id);
-    const incCost = GameState.getStationUpgradeCost(cfg.id);
-    const spdMax = st.speedLevel >= cfg.speedMaxLevel;
-    const spdCost = GameState.getStationSpeedCost(cfg.id);
-
-    const info = document.createElement("div");
-    info.className = "card-info";
-    info.innerHTML = `
-      <div class="card-title">${cfg.name}</div>
-      <div class="card-sub">💵 $${GameState.formatCash(income)}/game (Lv.${st.level}) • ⏱️ ${playTime}s (Lv.${st.speedLevel}/${cfg.speedMaxLevel})</div>
-    `;
-
-    const actions = document.createElement("div");
-    actions.className = "dual-actions";
-
-    // Button 1: Income Upgrade
-    const incBtn = document.createElement("button");
-    incBtn.className = "buy-btn";
-    incBtn.textContent = `💵 Income $${GameState.formatCash(incCost)}`;
-    incBtn.dataset.cost = incCost;
-    incBtn.disabled = GameState.data.cash < incCost;
-    incBtn.addEventListener("click", () => {
-      if (GameState.spendCash(incCost)) {
-        st.level += 1;
-        SoundFX.playUnlock();
-        Renderer.triggerPop(cfg.id);
-        Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 10);
-        Entities.addFloatingText(cfg.x, cfg.z, `💵 INCOME UP!`, "#22ff88");
-        this.renderAll();
-      }
-    });
-
-    // Button 2: Play Speed / Timing Upgrade
-    const spdBtn = document.createElement("button");
-    spdBtn.className = "buy-btn speed-btn";
-    if (spdMax) {
-      spdBtn.textContent = "⚡ MAX SPEED";
-      spdBtn.disabled = true;
-    } else {
-      spdBtn.textContent = `⚡ Faster $${GameState.formatCash(spdCost)}`;
-      spdBtn.dataset.cost = spdCost;
-      spdBtn.disabled = GameState.data.cash < spdCost;
-      spdBtn.addEventListener("click", () => {
-        if (GameState.spendCash(spdCost)) {
-          st.speedLevel += 1;
-          SoundFX.playCool();
-          Renderer.triggerPop(cfg.id);
-          Renderer.spawnBurst(cfg.x, cfg.z, 0xa855f7, 10);
-          Entities.addFloatingText(cfg.x, cfg.z, `⚡ ${GameState.getStationPlayTime(cfg.id)}s!`, "#c084fc");
-          this.renderAll();
-        }
-      });
-    }
-
-    actions.appendChild(incBtn);
-    actions.appendChild(spdBtn);
-    card.appendChild(info);
-    card.appendChild(actions);
-    this.listEl.appendChild(card);
   },
 
   appendCard(title, sub, btnText, cost, btnClass, onClick, highlight = false) {

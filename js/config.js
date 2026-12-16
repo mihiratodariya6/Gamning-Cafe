@@ -1,5 +1,5 @@
 const GAME_CONFIG = {
-  SAVE_KEY: "neon_gaming_cafe_3d_v2",
+  SAVE_KEY: "neon_gaming_cafe_3d_v3",
   MAX_QUEUE: 5,
 
   // Base counter waiting time: 20s (upgradeable up to 45s in Expand/Upgrades)
@@ -29,13 +29,68 @@ const GAME_CONFIG = {
       id: "zone2",
       name: "Pro Streaming & Esports Wing",
       desc: "Doubles cafe floor size + unlocks 4 Pro Setups",
-      baseCost: 14000,
+      baseCost: 18000,
       x: 8.65,
       z: 0
     }
   },
 
-  // Slow start -> Speed upgrades lower time smoothly (minimum 15s-22s at Max)
+  // Tier names shown as each part levels up (Lv.1 to Lv.6)
+  PART_TIERS: ["Basic", "Standard", "Gaming", "RGB Pro", "Ultra", "Legend"],
+
+  // Individual Parts per Setup Type — each upgrade gives +2%, +3%, +4%... income + faster play time + 3D visual upgrade
+  STATION_PARTS: {
+    pc: [
+      { id: "table", name: "Gaming Table", icon: "🪵", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "Gaming Chair", icon: "🪑", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "Keyboard & Mouse", icon: "⌨️", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "Monitor Display", icon: "🖥️", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "PC Tower (CPU/GPU)", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ],
+    rgb: [
+      { id: "table", name: "RGB Neon Desk", icon: "🪵", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "Racing Chair", icon: "🪑", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "Mechanical Gear", icon: "⌨️", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "Dual 144Hz Screens", icon: "🖥️", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "RTX Liquid Rig", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ],
+    ps5: [
+      { id: "table", name: "TV Console Stand", icon: "🪵", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "Plush Lounge Sofa", icon: "🛋️", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "DualSense Controllers", icon: "🎮", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "4K OLED Smart TV", icon: "📺", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "PS5 Pro Console", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ],
+    vr: [
+      { id: "table", name: "VR Motion Floor", icon: "⭕", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "Sensor Arch Frame", icon: "🏗️", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "Motion Trackers", icon: "📡", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "8K VR Headset", icon: "🥽", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "VR Supercomputer", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ],
+    streamer: [
+      { id: "table", name: "Studio Desk", icon: "🪵", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "Creator Chair", icon: "🪑", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "Studio Mic & Deck", icon: "🎙️", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "4K Cam & Ring Light", icon: "📸", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "Dual Stream PC", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ],
+    racing: [
+      { id: "table", name: "Cockpit Chassis", icon: "🏎️", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "F1 Bucket Seat", icon: "🪑", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "Direct-Drive Wheel", icon: "🛞", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "Triple Curved Display", icon: "🖥️", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "Hydraulic Motion Rig", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ],
+    esports: [
+      { id: "table", name: "Pro Arena Desk", icon: "🪵", basePct: 2, costWeight: 0.85, maxLevel: 6 },
+      { id: "chair", name: "Championship Throne", icon: "👑", basePct: 2, costWeight: 0.95, maxLevel: 6 },
+      { id: "gear", name: "Esports Pro Gear", icon: "⌨️", basePct: 3, costWeight: 1.0, maxLevel: 6 },
+      { id: "monitor", name: "360Hz Tournament Panel", icon: "🖥️", basePct: 3, costWeight: 1.15, maxLevel: 6 },
+      { id: "rig", name: "Extreme Pro Rig", icon: "⚡", basePct: 4, costWeight: 1.3, maxLevel: 6 }
+    ]
+  },
+
   STATIONS: [
     // --- ZONE 1 (Main Cafe) ---
     {
@@ -50,12 +105,10 @@ const GAME_CONFIG = {
       rotY: 0,
       sitRotY: Math.PI,
       unlockCost: 0,
-      baseUpgradeCost: 60,
-      baseSpeedCost: 75,
-      baseIncome: 25,
+      basePartCost: 45,
+      baseIncome: 50,
       basePlayTime: 35.0,
       minPlayTime: 15.0,
-      speedMaxLevel: 10,
       color: 0x38bdf8
     },
     {
@@ -69,13 +122,11 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 140,
-      baseUpgradeCost: 110,
-      baseSpeedCost: 130,
-      baseIncome: 40,
+      unlockCost: 220,
+      basePartCost: 85,
+      baseIncome: 80,
       basePlayTime: 38.0,
       minPlayTime: 15.0,
-      speedMaxLevel: 10,
       color: 0x38bdf8
     },
     {
@@ -89,13 +140,11 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 520,
-      baseUpgradeCost: 260,
-      baseSpeedCost: 300,
-      baseIncome: 85,
+      unlockCost: 750,
+      basePartCost: 220,
+      baseIncome: 160,
       basePlayTime: 42.0,
       minPlayTime: 16.0,
-      speedMaxLevel: 10,
       color: 0xc084fc
     },
     {
@@ -109,13 +158,11 @@ const GAME_CONFIG = {
       seatZ: -1.1,
       rotY: Math.PI / 2,
       sitRotY: -Math.PI / 2,
-      unlockCost: 1350,
-      baseUpgradeCost: 520,
-      baseSpeedCost: 580,
-      baseIncome: 140,
+      unlockCost: 1800,
+      basePartCost: 450,
+      baseIncome: 260,
       basePlayTime: 45.0,
       minPlayTime: 16.0,
-      speedMaxLevel: 10,
       color: 0xa855f7
     },
     {
@@ -129,13 +176,11 @@ const GAME_CONFIG = {
       seatZ: 1.55,
       rotY: Math.PI / 2,
       sitRotY: -Math.PI / 2,
-      unlockCost: 3400,
-      baseUpgradeCost: 1100,
-      baseSpeedCost: 1200,
-      baseIncome: 270,
+      unlockCost: 4500,
+      basePartCost: 950,
+      baseIncome: 480,
       basePlayTime: 50.0,
       minPlayTime: 18.0,
-      speedMaxLevel: 10,
       color: 0x00e5ff
     },
     {
@@ -149,13 +194,11 @@ const GAME_CONFIG = {
       seatZ: -0.2,
       rotY: 0,
       sitRotY: 0,
-      unlockCost: 7500,
-      baseUpgradeCost: 2200,
-      baseSpeedCost: 2400,
-      baseIncome: 520,
+      unlockCost: 10000,
+      basePartCost: 1900,
+      baseIncome: 900,
       basePlayTime: 55.0,
       minPlayTime: 18.0,
-      speedMaxLevel: 10,
       color: 0xff2e97
     },
 
@@ -171,13 +214,11 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 16000,
-      baseUpgradeCost: 4200,
-      baseSpeedCost: 4600,
-      baseIncome: 900,
+      unlockCost: 22000,
+      basePartCost: 3800,
+      baseIncome: 1500,
       basePlayTime: 58.0,
       minPlayTime: 20.0,
-      speedMaxLevel: 10,
       color: 0xff2e97
     },
     {
@@ -191,13 +232,11 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 30000,
-      baseUpgradeCost: 7500,
-      baseSpeedCost: 8200,
-      baseIncome: 1500,
+      unlockCost: 42000,
+      basePartCost: 6800,
+      baseIncome: 2400,
       basePlayTime: 60.0,
       minPlayTime: 20.0,
-      speedMaxLevel: 10,
       color: 0x00f0ff
     },
     {
@@ -211,13 +250,11 @@ const GAME_CONFIG = {
       seatZ: 0.85,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 58000,
-      baseUpgradeCost: 13500,
-      baseSpeedCost: 14500,
-      baseIncome: 2600,
+      unlockCost: 80000,
+      basePartCost: 12500,
+      baseIncome: 4200,
       basePlayTime: 65.0,
       minPlayTime: 22.0,
-      speedMaxLevel: 10,
       color: 0xff4757
     },
     {
@@ -231,13 +268,11 @@ const GAME_CONFIG = {
       seatZ: 2.65,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 115000,
-      baseUpgradeCost: 26000,
-      baseSpeedCost: 28000,
-      baseIncome: 4800,
+      unlockCost: 150000,
+      basePartCost: 24000,
+      baseIncome: 7500,
       basePlayTime: 70.0,
       minPlayTime: 22.0,
-      speedMaxLevel: 10,
       color: 0xfacc15
     }
   ],
@@ -247,14 +282,14 @@ const GAME_CONFIG = {
       id: "cashier",
       name: "Auto Cashier",
       desc: "Checks in gamers automatically before counter timer ends",
-      baseCost: 280,
+      baseCost: 350,
       maxLevel: 6
     },
     {
       id: "technician",
       name: "Cafe Technician",
       desc: "Automatically cools overheated setups across all zones",
-      baseCost: 600,
+      baseCost: 750,
       maxLevel: 6
     }
   ],
@@ -264,28 +299,28 @@ const GAME_CONFIG = {
       id: "patience",
       name: "Waiting Lounge (Counter Timer)",
       desc: "+5s extra waiting time at cash counter (20s up to 45s)",
-      baseCost: 160,
+      baseCost: 200,
       maxLevel: 5
     },
     {
       id: "wifi",
       name: "Fiber Wi-Fi Router",
       desc: "Gamers arrive faster + installs router on wall",
-      baseCost: 200,
+      baseCost: 260,
       maxLevel: 8
     },
     {
       id: "ac",
       name: "Split AC Cooling",
       desc: "+10% earnings per session + installs AC on wall",
-      baseCost: 380,
+      baseCost: 480,
       maxLevel: 10
     },
     {
       id: "snacks",
       name: "Energy Drinks Machine",
       desc: "Chance for +40% bonus tip + adds vending machine",
-      baseCost: 800,
+      baseCost: 950,
       maxLevel: 6
     }
   ]

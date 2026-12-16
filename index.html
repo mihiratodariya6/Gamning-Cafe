@@ -34,7 +34,7 @@
     </header>
 
     <!-- Floating Helper Pill -->
-    <div id="hint-toast">Counter timer: 15s • Upgrade PC Income &amp; Speed in Setups</div>
+    <div id="hint-toast">Tap any PC / Setup in 3D to upgrade its parts &amp; design</div>
 
     <!-- Floating Bottom Action Bar -->
     <nav class="bottom-dock">
@@ -55,7 +55,7 @@
       </button>
     </nav>
 
-    <!-- Slide-Up Upgrade Drawer -->
+    <!-- Slide-Up General Shop Drawer -->
     <section id="shop-drawer" class="shop-drawer hidden">
       <div class="drawer-header">
         <h2 id="drawer-title">Gaming Setups</h2>
@@ -64,13 +64,29 @@
       <div id="shop-list" class="shop-list"></div>
     </section>
 
+    <!-- Individual Setup Parts Upgrade Sheet (Opens on clicking any 3D PC/VR/PS5) -->
+    <section id="station-sheet" class="shop-drawer station-sheet hidden">
+      <div class="drawer-header station-header">
+        <div class="station-title-wrap">
+          <h2 id="st-sheet-name">Normal PC #1</h2>
+          <span id="st-sheet-lvl" class="st-lvl-pill">LV. 1 / 26</span>
+        </div>
+        <button id="close-station-sheet" class="close-btn">✕</button>
+      </div>
+      <div id="st-sheet-stats" class="st-stats-bar">
+        <span>💵 $50/game (+0%)</span>
+        <span>⏱️ 35.0s</span>
+      </div>
+      <div id="st-parts-list" class="shop-list"></div>
+    </section>
+
     <!-- VIP Ad Offer Modal -->
     <div id="vip-modal" class="modal-backdrop hidden">
       <div class="vip-card">
         <div class="vip-crown">👑</div>
         <h3>VIP Sponsor Outside!</h3>
         <p id="vip-desc">Watch a short ad to collect instant VIP cash bonus.</p>
-        <div class="vip-reward-box" id="vip-reward-amount">+$100</div>
+        <div class="vip-reward-box" id="vip-reward-amount">+$150</div>
         <button id="vip-claim-btn" class="vip-ad-btn">🎬 Watch Ad &amp; Claim (Test Mode)</button>
         <button id="vip-close-btn" class="vip-skip-btn">Maybe Later</button>
       </div>

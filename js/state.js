@@ -1,6 +1,15 @@
 const GameState = {
   data: null,
 
+  createDefaultParts(type) {
+    const list = GAME_CONFIG.STATION_PARTS[type] || GAME_CONFIG.STATION_PARTS.pc;
+    const parts = {};
+    list.forEach((p) => {
+      parts[p.id] = 1;
+    });
+    return parts;
+  },
+
   createDefault() {
     return {
       cash: 50,
@@ -10,8 +19,7 @@ const GameState = {
       stations: GAME_CONFIG.STATIONS.map((cfg, i) => ({
         id: cfg.id,
         unlocked: i === 0,
-        level: 1,
-        speedLevel: 1,
+        parts: this.createDefaultParts(cfg.type),
         sessionsSinceClean: 0,
         needsClean: false
       })),
@@ -44,7 +52,14 @@ const GameState = {
         expansions: { ...def.expansions, ...(parsed.expansions || {}) },
         stations: def.stations.map((st, idx) => {
           const saved = parsed.stations && parsed.stations[idx];
-          return saved ? { ...st, ...saved, speedLevel: saved.speedLevel || 1 } : st;
+          if (!saved) return st;
+          return {
+            ...st,
+            unlocked: Boolean(saved.unlocked),
+            sessionsSinceClean: saved.sessionsSinceClean || 0,
+            needsClean: Boolean(saved.needsClean),
+            parts: { ...st.parts, ...(saved.parts || {}) }
+          };
         }),
         staff: { ...def.staff, ...(parsed.staff || {}) },
         cafe: { ...def.cafe, ...(parsed.cafe || {}) }
@@ -79,11 +94,62 @@ const GameState = {
     return true;
   },
 
+  // --- Per-Station Parts & Levels ---
+  getStationPartsConfig(stationId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    return GAME_CONFIG.STATION_PARTS[cfg.type] || GAME_CONFIG.STATION_PARTS.pc;
+  },
+
+  getPartLevel(stationId, partId) {
+    const st = this.data.stations[stationId];
+    return (st && st.parts && st.parts[partId]) || 1;
+  },
+
+  // Setup Level grows 1 -> 26 purely from upgrading THIS setup's own parts
+  getStationLevel(stationId) {
+    const partsCfg = this.getStationPartsConfig(stationId);
+    let upgrades = 0;
+    partsCfg.forEach((p) => {
+      upgrades += this.getPartLevel(stationId, p.id) - 1;
+    });
+    return 1 + upgrades;
+  },
+
+  getStationMaxLevel(stationId) {
+    const partsCfg = this.getStationPartsConfig(stationId);
+    let maxUpgrades = 0;
+    partsCfg.forEach((p) => {
+      maxUpgrades += p.maxLevel - 1;
+    });
+    return 1 + maxUpgrades;
+  },
+
+  // Incremental % boost for next upgrade: +2%, +3%, +4%, +5%, +6%...
+  getPartNextIncomePct(stationId, partId) {
+    const partsCfg = this.getStationPartsConfig(stationId);
+    const pCfg = partsCfg.find((p) => p.id === partId);
+    const curLvl = this.getPartLevel(stationId, partId);
+    return pCfg.basePct + (curLvl - 1);
+  },
+
+  // Total % income boost earned from ALL parts on THIS setup
+  getStationTotalIncomePct(stationId) {
+    const partsCfg = this.getStationPartsConfig(stationId);
+    let totalPct = 0;
+    partsCfg.forEach((p) => {
+      const curLvl = this.getPartLevel(stationId, p.id);
+      for (let step = 1; step < curLvl; step++) {
+        totalPct += p.basePct + (step - 1);
+      }
+    });
+    return totalPct;
+  },
+
   getTotalUpgradesCount() {
     let total = 0;
     this.data.stations.forEach((st) => {
       if (st.unlocked) {
-        total += (st.level - 1) + (st.speedLevel - 1);
+        total += this.getStationLevel(st.id) - 1;
       }
     });
     total += this.data.staff.cashier + this.data.staff.technician;
@@ -91,11 +157,54 @@ const GameState = {
     return total;
   },
 
+  // Prices gently scale as your cafe buys more upgrades (NO fake earnings boost)
   getUpgradePriceFactor() {
-    return 1 + this.getTotalUpgradesCount() * 0.025;
+    return 1 + this.getTotalUpgradesCount() * 0.015;
   },
 
-  // Upgradeable Cash Counter waiting patience: 20s -> 45s
+  getPartUpgradeCost(stationId, partId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    const partsCfg = this.getStationPartsConfig(stationId);
+    const pCfg = partsCfg.find((p) => p.id === partId);
+    const curLvl = this.getPartLevel(stationId, partId);
+    return Math.floor(
+      cfg.basePartCost * pCfg.costWeight * Math.pow(1.62, curLvl - 1) * this.getUpgradePriceFactor()
+    );
+  },
+
+  upgradeStationPart(stationId, partId) {
+    const partsCfg = this.getStationPartsConfig(stationId);
+    const pCfg = partsCfg.find((p) => p.id === partId);
+    const curLvl = this.getPartLevel(stationId, partId);
+    if (!pCfg || curLvl >= pCfg.maxLevel) return null;
+
+    const cost = this.getPartUpgradeCost(stationId, partId);
+    const gainPct = this.getPartNextIncomePct(stationId, partId);
+    if (!this.spendCash(cost)) return null;
+
+    this.data.stations[stationId].parts[partId] = curLvl + 1;
+    this.save();
+    return { newLevel: curLvl + 1, gainPct, partCfg: pCfg };
+  },
+
+  // Play duration starts slow & gets faster as THIS setup's parts are upgraded (capped at minPlayTime 15s-22s)
+  getStationPlayTime(stationId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    const upgrades = this.getStationLevel(stationId) - 1;
+    const maxUpgrades = Math.max(1, this.getStationMaxLevel(stationId) - 1);
+    const progress = Math.min(1, upgrades / maxUpgrades);
+    const time = cfg.basePlayTime - (cfg.basePlayTime - cfg.minPlayTime) * progress;
+    return Number(time.toFixed(1));
+  },
+
+  // Earnings depend strictly on THIS setup's part upgrades + AC upgrade
+  getStationIncome(stationId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    const partMult = 1 + this.getStationTotalIncomePct(stationId) / 100;
+    const acMult = 1 + this.data.cafe.ac * 0.10;
+    return Math.round(cfg.baseIncome * partMult * acMult);
+  },
+
   getCounterPatience() {
     return GAME_CONFIG.PATIENCE_SECONDS + (this.data.cafe.patience || 0) * 5;
   },
@@ -108,47 +217,11 @@ const GameState = {
   },
 
   getExpansionCost(expId) {
-    const cfg = GAME_CONFIG.EXPANSIONS[expId];
-    return Math.round(cfg.baseCost);
+    return Math.round(GAME_CONFIG.EXPANSIONS[expId].baseCost);
   },
 
   getStationUnlockCost(stationId) {
-    const cfg = GAME_CONFIG.STATIONS[stationId];
-    return cfg.unlockCost;
-  },
-
-  getStationUpgradeCost(stationId) {
-    const cfg = GAME_CONFIG.STATIONS[stationId];
-    const st = this.data.stations[stationId];
-    return Math.floor(
-      cfg.baseUpgradeCost * Math.pow(1.62, st.level - 1) * this.getUpgradePriceFactor()
-    );
-  },
-
-  getStationSpeedCost(stationId) {
-    const cfg = GAME_CONFIG.STATIONS[stationId];
-    const st = this.data.stations[stationId];
-    return Math.floor(
-      cfg.baseSpeedCost * Math.pow(1.65, st.speedLevel - 1) * this.getUpgradePriceFactor()
-    );
-  },
-
-  // Play time starts slow (35s-70s) and reduces to minPlayTime (15s-22s) at Max Speed
-  getStationPlayTime(stationId) {
-    const cfg = GAME_CONFIG.STATIONS[stationId];
-    const st = this.data.stations[stationId];
-    const maxSteps = Math.max(1, cfg.speedMaxLevel - 1);
-    const progress = Math.min(1, (st.speedLevel - 1) / maxSteps);
-    const time = cfg.basePlayTime - (cfg.basePlayTime - cfg.minPlayTime) * progress;
-    return Number(time.toFixed(1));
-  },
-
-  getStationIncome(stationId) {
-    const cfg = GAME_CONFIG.STATIONS[stationId];
-    const st = this.data.stations[stationId];
-    const levelMult = 1 + (st.level - 1) * 0.30;
-    const acMult = 1 + this.data.cafe.ac * 0.10;
-    return Math.round(cfg.baseIncome * levelMult * acMult);
+    return GAME_CONFIG.STATIONS[stationId].unlockCost;
   },
 
   getStaffCost(staffId) {
@@ -170,7 +243,7 @@ const GameState = {
         activeIncomeSum += this.getStationIncome(st.id);
       }
     });
-    return Math.max(90, Math.round(activeIncomeSum * 3.0));
+    return Math.max(120, Math.round(activeIncomeSum * 2.5));
   },
 
   formatCash(num) {
