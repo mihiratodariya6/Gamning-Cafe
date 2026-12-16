@@ -1,7 +1,7 @@
 const AdsManager = {
   // Google Official Test IDs (Testing vakhte account safe rakhva — Play Store launch pehla real IDs mukjo)
   CONFIG: {
-    testingMode: true,
+    testingMode: false,
     bannerId: "ca-app-pub-9566636476372749/5091357061",
     interstitialId: "ca-app-pub-9566636476372749/8993099743",
     rewardedId: "ca-app-pub-9566636476372749/4943183251",
