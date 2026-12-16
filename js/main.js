@@ -3,30 +3,63 @@
   let saveTimer = 0;
   let uiCashCache = -1;
 
+  let isDragging = false;
+  let lastX = 0;
+  let movedDist = 0;
+
   function init() {
+    SoundFX.init();
     GameState.load();
     const canvas = document.getElementById("game-canvas");
     Renderer.init(canvas);
     UI.init();
 
-    // Direct 3D Tap Raycasting
+    // Pointer handling: Tap to interact, Drag to smoothly rotate 3D camera
     canvas.addEventListener("pointerdown", (e) => {
-      // Close shop drawer if open when tapping the 3D cafe
-      if (!UI.drawerEl.classList.contains("hidden")) {
-        UI.closeDrawer();
-      }
+      SoundFX.unlock();
+      isDragging = true;
+      lastX = e.clientX;
+      movedDist = 0;
+    });
 
-      const hit = Renderer.pickObject(e.clientX, e.clientY);
-      if (!hit) return;
-
-      if (hit.type === "counter") {
-        Entities.checkInFrontCustomer(true);
-      } else if (hit.type === "station") {
-        handleStationTap(hit.id);
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      movedDist += Math.abs(dx);
+      if (movedDist > 6) {
+        Renderer.rotateCamera(-dx * 0.0055);
       }
     });
 
-    // Strict No Offline Earning: pause simulation when hidden/locked
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+
+      if (movedDist < 10) {
+        if (!UI.drawerEl.classList.contains("hidden")) {
+          UI.closeDrawer();
+        }
+        const hit = Renderer.pickObject(e.clientX, e.clientY);
+        if (!hit) return;
+
+        if (hit.type === "counter") {
+          Entities.checkInFrontCustomer(true);
+        } else if (hit.type === "station") {
+          handleStationTap(hit.id);
+        }
+      }
+    });
+
+    window.addEventListener("pointercancel", () => {
+      isDragging = false;
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      Renderer.zoomCamera(e.deltaY * 0.0007);
+    }, { passive: true });
+
+    // Strict No Offline Earning
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         GameState.save();
@@ -44,14 +77,16 @@
     const st = GameState.data.stations[stationId];
 
     if (!st.unlocked) {
-      // Direct tap-to-unlock right inside the 3D room!
       if (GameState.spendCash(cfg.unlockCost)) {
         st.unlocked = true;
+        SoundFX.playUnlock();
         Renderer.syncUpgrades();
         Renderer.triggerPop(stationId);
+        Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 18);
         Entities.addFloatingText(cfg.x, cfg.z, "UNLOCKED!", "#22ff88");
         UI.renderAll();
       } else {
+        SoundFX.playError();
         Entities.addFloatingText(cfg.x, cfg.z, `Need $${GameState.formatCash(cfg.unlockCost)}`, "#ffd166");
       }
       return;

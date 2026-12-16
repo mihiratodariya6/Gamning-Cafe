@@ -4,6 +4,7 @@ const Entities = {
   occupiedStations: {},
   nextId: 1,
   nextFloatId: 1,
+  spawnCounter: 0,
   spawnTimer: 0.4,
   cashierTimer: 0,
 
@@ -23,6 +24,7 @@ const Entities = {
     this.customers = [];
     this.floatingTexts = [];
     this.occupiedStations = {};
+    this.spawnCounter = 0;
     this.spawnTimer = 0.4;
     this.cashierTimer = 0;
     this.technician = {
@@ -40,12 +42,12 @@ const Entities = {
     this.floatingTexts.push({
       id: this.nextFloatId++,
       x,
-      y: 1.7,
+      y: 1.75,
       z,
       text,
       color,
-      life: 1.05,
-      maxLife: 1.05
+      life: 1.1,
+      maxLife: 1.1
     });
   },
 
@@ -68,18 +70,23 @@ const Entities = {
     const qCount = this.getQueueCount();
     if (qCount >= GAME_CONFIG.MAX_QUEUE) return;
 
+    this.spawnCounter += 1;
+    const isVip = this.spawnCounter % 4 === 0;
     const spot = GAME_CONFIG.QUEUE_SPOTS[qCount];
-    const color = this.SHIRT_COLORS[Math.floor(Math.random() * this.SHIRT_COLORS.length)];
+    const color = isVip
+      ? 0xffc800
+      : this.SHIRT_COLORS[Math.floor(Math.random() * this.SHIRT_COLORS.length)];
 
     this.customers.push({
       id: this.nextId++,
+      isVip,
       x: GAME_CONFIG.DOOR.x,
       z: GAME_CONFIG.DOOR.z,
       tx: spot.x,
       tz: spot.z,
       rotY: -Math.PI / 2,
       walkPhase: Math.random() * 6,
-      speed: 2.8,
+      speed: isVip ? 3.1 : 2.8,
       color,
       state: "walking_to_queue",
       queueIndex: qCount,
@@ -87,6 +94,11 @@ const Entities = {
       playProgress: 0,
       playDuration: 4.5
     });
+
+    if (isVip) {
+      SoundFX.playVipArrive();
+      this.addFloatingText(GAME_CONFIG.DOOR.x, GAME_CONFIG.DOOR.z, "👑 VIP ARRIVED!", "#ffe259");
+    }
   },
 
   advanceQueue() {
@@ -114,6 +126,7 @@ const Entities = {
     const freeStation = this.findFreeCleanStation();
     if (!freeStation) {
       if (fromManualTap) {
+        SoundFX.playError();
         const dirtyExists = GameState.data.stations.some((s) => s.unlocked && s.needsClean);
         this.addFloatingText(
           GAME_CONFIG.COUNTER.x,
@@ -131,12 +144,18 @@ const Entities = {
     front.state = "walking_to_seat";
     front.queueIndex = -1;
     front.playProgress = 0;
-    front.playDuration = cfg.playTime;
+    front.playDuration = front.isVip ? cfg.playTime * 1.15 : cfg.playTime;
     front.tx = cfg.seatX;
     front.tz = cfg.seatZ;
 
     this.advanceQueue();
-    this.addFloatingText(GAME_CONFIG.COUNTER.x, GAME_CONFIG.COUNTER.z, "LET'S PLAY!", "#38bdf8");
+    SoundFX.playCheckIn();
+    this.addFloatingText(
+      GAME_CONFIG.COUNTER.x,
+      GAME_CONFIG.COUNTER.z,
+      front.isVip ? "👑 VIP ENTRY!" : "LET'S PLAY!",
+      front.isVip ? "#ffe259" : "#38bdf8"
+    );
     return true;
   },
 
@@ -146,7 +165,9 @@ const Entities = {
     st.needsClean = false;
     st.sessionsSinceClean = 0;
     const cfg = GAME_CONFIG.STATIONS[stationId];
-    this.addFloatingText(cfg.x, cfg.z, "COOLED!", "#38bdf8");
+    SoundFX.playCool();
+    Renderer.spawnBurst(cfg.x, cfg.z, 0x38bdf8, 10);
+    this.addFloatingText(cfg.x, cfg.z, "❄️ COOLED!", "#38bdf8");
     return true;
   },
 
@@ -158,6 +179,8 @@ const Entities = {
 
     cust.playProgress += cust.playDuration * 0.18;
     const cfg = GAME_CONFIG.STATIONS[stationId];
+    SoundFX.playBoost();
+    Renderer.spawnBurst(cfg.x, cfg.z, 0xff4d94, 5);
     this.addFloatingText(cfg.x, cfg.z, "⚡ BOOST!", "#ff4d94");
     return true;
   },
@@ -222,7 +245,7 @@ const Entities = {
         const arrived = this.moveTowards(c, c.tx, c.tz, c.speed, dt);
         if (arrived) {
           c.state = "waiting_counter";
-          c.rotY = Math.PI; // face counter
+          c.rotY = Math.PI;
         }
       } else if (c.state === "walking_to_seat") {
         const arrived = this.moveTowards(c, c.tx, c.tz, c.speed * 1.15, dt);
@@ -262,9 +285,12 @@ const Entities = {
     const cfg = GAME_CONFIG.STATIONS[stId];
 
     let payout = GameState.getStationIncome(stId);
+    if (customer.isVip) {
+      payout = Math.round(payout * 3);
+    }
+
     const snacksLvl = GameState.data.cafe.snacks;
     let snackTip = false;
-
     if (snacksLvl > 0) {
       const chance = Math.min(0.75, 0.15 + snacksLvl * 0.12);
       if (Math.random() < chance) {
@@ -274,12 +300,21 @@ const Entities = {
     }
 
     GameState.addCash(payout);
-    this.addFloatingText(
-      cfg.x,
-      cfg.z,
-      snackTip ? `+$${GameState.formatCash(payout)} TIP!` : `+$${GameState.formatCash(payout)}`,
-      snackTip ? "#ffd166" : "#22ff88"
-    );
+
+    if (customer.isVip) {
+      SoundFX.playVipCoin();
+      Renderer.spawnCoins(cfg.x, cfg.z, 12);
+      this.addFloatingText(cfg.x, cfg.z, `👑 +$${GameState.formatCash(payout)} VIP!`, "#ffe259");
+    } else {
+      SoundFX.playCoin();
+      Renderer.spawnCoins(cfg.x, cfg.z, snackTip ? 8 : 5);
+      this.addFloatingText(
+        cfg.x,
+        cfg.z,
+        snackTip ? `+$${GameState.formatCash(payout)} TIP!` : `+$${GameState.formatCash(payout)}`,
+        snackTip ? "#ffd166" : "#22ff88"
+      );
+    }
 
     st.sessionsSinceClean += 1;
     if (st.sessionsSinceClean >= 3) {

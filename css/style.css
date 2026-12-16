@@ -425,3 +425,18 @@ html, body {
 .buy-btn:not(:disabled):active {
   transform: translateY(2px);
 }
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-vip {
+  background: linear-gradient(180deg, #ffe259, #f59e0b);
+  color: #2b1700;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  padding: 3px 8px;
+  box-shadow: 0 0 12px rgba(255, 200, 0, 0.7);
+}

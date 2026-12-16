@@ -4,6 +4,7 @@ const UI = {
   drawerEl: null,
   titleEl: null,
   listEl: null,
+  soundBtn: null,
 
   TITLES: {
     stations: "🖥️ Gaming Setups",
@@ -16,9 +17,18 @@ const UI = {
     this.drawerEl = document.getElementById("shop-drawer");
     this.titleEl = document.getElementById("drawer-title");
     this.listEl = document.getElementById("shop-list");
+    this.soundBtn = document.getElementById("sound-btn");
+
+    this.soundBtn.textContent = SoundFX.muted ? "🔇" : "🔊";
+    this.soundBtn.addEventListener("click", () => {
+      SoundFX.unlock();
+      const muted = SoundFX.toggleMute();
+      this.soundBtn.textContent = muted ? "🔇" : "🔊";
+    });
 
     document.querySelectorAll(".dock-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        SoundFX.unlock();
         const tab = btn.dataset.tab;
         if (this.activeTab === tab && !this.drawerEl.classList.contains("hidden")) {
           this.closeDrawer();
@@ -111,8 +121,10 @@ const UI = {
             () => {
               if (GameState.spendCash(cfg.unlockCost)) {
                 st.unlocked = true;
+                SoundFX.playUnlock();
                 Renderer.syncUpgrades();
                 Renderer.triggerPop(cfg.id);
+                Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 18);
                 Entities.addFloatingText(cfg.x, cfg.z, "UNLOCKED!", "#22ff88");
                 this.renderAll();
               }
@@ -130,7 +142,9 @@ const UI = {
             () => {
               if (GameState.spendCash(upgCost)) {
                 st.level += 1;
+                SoundFX.playUnlock();
                 Renderer.triggerPop(cfg.id);
+                Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 12);
                 Entities.addFloatingText(cfg.x, cfg.z, `LEVEL ${st.level}!`, "#38bdf8");
                 this.renderAll();
               }
@@ -152,6 +166,7 @@ const UI = {
           () => {
             if (!isMax && GameState.spendCash(cost)) {
               GameState.data.staff[cfg.id] += 1;
+              SoundFX.playUnlock();
               Renderer.syncUpgrades();
               this.renderAll();
             }
@@ -172,6 +187,7 @@ const UI = {
           () => {
             if (!isMax && GameState.spendCash(cost)) {
               GameState.data.cafe[cfg.id] += 1;
+              SoundFX.playUnlock();
               Renderer.syncUpgrades();
               this.renderAll();
             }

@@ -29,13 +29,16 @@
         <span>GAMING CAFE 3D</span>
       </div>
 
-      <button id="reset-btn" class="circle-btn" title="Reset Save">↺</button>
+      <div class="hud-actions">
+        <button id="sound-btn" class="circle-btn" title="Toggle Sound">🔊</button>
+        <button id="reset-btn" class="circle-btn" title="Reset Save">↺</button>
+      </div>
     </header>
 
     <!-- Floating Helper Pill -->
-    <div id="hint-toast">Tap Counter to check in • Tap glowing Pads to unlock</div>
+    <div id="hint-toast">Tap Counter to check in • Drag to rotate view</div>
 
-    <!-- Floating Bottom Action Bar (Play Store Style) -->
+    <!-- Floating Bottom Action Bar -->
     <nav class="bottom-dock">
       <button class="dock-btn" data-tab="stations">
         <span class="dock-icon">🖥️</span>
@@ -67,6 +70,7 @@
   <!-- Game Scripts -->
   <script src="js/config.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/entities.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/ui.js"></script>

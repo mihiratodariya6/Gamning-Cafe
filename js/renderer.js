@@ -8,36 +8,51 @@ const Renderer = {
   pointer: new THREE.Vector2(),
   time: 0,
 
+  baseDist: 20,
+  camYaw: 0.74,
+  camZoom: 1.0,
+
   interactables: [],
   stationViews: {},
   customerMeshes: new Map(),
+  vipDomMap: new Map(),
   floatDomMap: new Map(),
+  particles: [],
+
+  coinGeo: null,
+  coinMat: null,
+  sparkGeo: null,
 
   cashierMesh: null,
   techMesh: null,
   propAC: null,
   propWifi: null,
   propVending: null,
-
   counterTagEl: null,
 
   init(canvas) {
     this.canvas = canvas;
     this.overlay = document.getElementById("world-overlay");
 
-    // 1. Scene
     this.scene = new THREE.Scene();
-
-    // 2. Renderer
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    // 3. Isometric-feel Perspective Camera
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
 
-    // 4. Lighting (Bright stylized tycoon lighting)
+    // Shared particle geometries
+    this.coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12);
+    this.coinMat = new THREE.MeshStandardMaterial({
+      color: 0xffd700,
+      emissive: 0x664400,
+      metalness: 0.65,
+      roughness: 0.25
+    });
+    this.sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+
+    // Lighting
     const hemi = new THREE.HemisphereLight(0xf0f6ff, 0x3b446b, 0.95);
     this.scene.add(hemi);
 
@@ -55,19 +70,16 @@ const Renderer = {
     dir.shadow.bias = -0.001;
     this.scene.add(dir);
 
-    // Subtle neon accent fill light
     const neonFill = new THREE.PointLight(0x38bdf8, 0.55, 18);
     neonFill.position.set(-2, 4, -2);
     this.scene.add(neonFill);
 
-    // 5. Build 3D Diorama Cafe
     this.buildRoom();
     this.buildCounter();
     this.buildStations();
     this.buildProps();
     this.buildStaffMeshes();
 
-    // Floating counter tag
     this.counterTagEl = document.createElement("div");
     this.counterTagEl.className = "world-tag tag-checkin";
     this.counterTagEl.textContent = "👇 TAP CHECK IN";
@@ -86,15 +98,81 @@ const Renderer = {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
 
-    // Smart distance so whole 3D cafe fits nicely on both Mobile Portrait & Desktop
     const aspect = w / h;
-    const dist = aspect < 0.7 ? Math.min(34, 17.8 / aspect) : aspect < 1.1 ? 23.5 : 19.5;
-    this.camera.position.set(dist * 0.72, dist * 0.86, dist * 0.78);
+    this.baseDist = aspect < 0.7 ? Math.min(34, 17.8 / aspect) : aspect < 1.1 ? 23.5 : 19.5;
+    this.updateCamera();
+  },
+
+  rotateCamera(deltaYaw) {
+    this.camYaw = Math.max(0.32, Math.min(1.2, this.camYaw + deltaYaw));
+    this.updateCamera();
+  },
+
+  zoomCamera(deltaZoom) {
+    this.camZoom = Math.max(0.75, Math.min(1.28, this.camZoom + deltaZoom));
+    this.updateCamera();
+  },
+
+  updateCamera() {
+    const d = this.baseDist * this.camZoom;
+    const horiz = d * 1.06;
+    this.camera.position.set(
+      Math.sin(this.camYaw) * horiz,
+      d * 0.86,
+      Math.cos(this.camYaw) * horiz
+    );
     this.camera.lookAt(-0.35, 0.25, 0.35);
   },
 
+  spawnCoins(x, z, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(this.coinGeo, this.coinMat);
+      mesh.position.set(x + (Math.random() - 0.5) * 0.4, 1.1, z + (Math.random() - 0.5) * 0.4);
+      mesh.rotation.z = Math.PI / 2;
+      this.scene.add(mesh);
+
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1.2 + Math.random() * 1.6;
+      this.particles.push({
+        mesh,
+        vx: Math.cos(angle) * speed,
+        vy: 3.8 + Math.random() * 2.2,
+        vz: Math.sin(angle) * speed,
+        spin: 8 + Math.random() * 6,
+        life: 0.9 + Math.random() * 0.35,
+        maxLife: 1.25
+      });
+    }
+  },
+
+  spawnBurst(x, z, colorHex = 0x22ff88, count = 12) {
+    const palette = colorHex === "confetti"
+      ? [0xff2e97, 0x00f0ff, 0x22ff88, 0xffd700, 0xa855f7]
+      : [colorHex];
+
+    for (let i = 0; i < count; i++) {
+      const c = palette[i % palette.length];
+      const mat = new THREE.MeshBasicMaterial({ color: c });
+      const mesh = new THREE.Mesh(this.sparkGeo, mat);
+      mesh.position.set(x, 0.9, z);
+      this.scene.add(mesh);
+
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1.5 + Math.random() * 2.4;
+      this.particles.push({
+        mesh,
+        mat,
+        vx: Math.cos(angle) * speed,
+        vy: 3.0 + Math.random() * 2.8,
+        vz: Math.sin(angle) * speed,
+        spin: 7 + Math.random() * 7,
+        life: 0.65 + Math.random() * 0.3,
+        maxLife: 0.95
+      });
+    }
+  },
+
   buildRoom() {
-    // Thick diorama slab base
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(11.4, 0.6, 12.2),
       new THREE.MeshStandardMaterial({ color: 0x1e253e, roughness: 0.7 })
@@ -103,7 +181,6 @@ const Renderer = {
     base.receiveShadow = true;
     this.scene.add(base);
 
-    // Stylized checkerboard cafe floor tiles
     const tileMatA = new THREE.MeshStandardMaterial({ color: 0x354063, roughness: 0.65 });
     const tileMatB = new THREE.MeshStandardMaterial({ color: 0x2c3554, roughness: 0.65 });
     const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
@@ -117,7 +194,6 @@ const Renderer = {
       }
     }
 
-    // Center neon walkway runner
     const carpet = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 0.05, 6.2),
       new THREE.MeshStandardMaterial({ color: 0x262f52, roughness: 0.8 })
@@ -126,7 +202,6 @@ const Renderer = {
     carpet.receiveShadow = true;
     this.scene.add(carpet);
 
-    // Glowing cyan border strips on floor
     const stripMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
     [-1.08, 1.28].forEach((sx) => {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 6.2), stripMat);
@@ -134,7 +209,6 @@ const Renderer = {
       this.scene.add(strip);
     });
 
-    // Cutaway Back Wall (z = -5.7) & Left Wall (x = -5.45)
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x242d4a, roughness: 0.6 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.5 });
 
@@ -148,7 +222,6 @@ const Renderer = {
     leftWall.receiveShadow = true;
     this.scene.add(leftWall);
 
-    // Top glowing neon strip along walls
     const pinkGlow = new THREE.MeshBasicMaterial({ color: 0xff2e97 });
     const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
 
@@ -160,7 +233,6 @@ const Renderer = {
     leftNeon.position.set(-5.34, 2.95, 0);
     this.scene.add(leftNeon);
 
-    // Wall Trim Cap
     const backCap = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.14, 0.42), trimMat);
     backCap.position.set(0, 3.25, -5.85);
     this.scene.add(backCap);
@@ -169,7 +241,6 @@ const Renderer = {
     leftCap.position.set(-5.55, 3.25, 0);
     this.scene.add(leftCap);
 
-    // Entrance Welcome Mat (Front-Right)
     const mat = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 0.06, 1.15),
       new THREE.MeshStandardMaterial({ color: 0x16c768, roughness: 0.7 })
@@ -178,7 +249,6 @@ const Renderer = {
     mat.receiveShadow = true;
     this.scene.add(mat);
 
-    // Cute Potted Plant near entrance corner
     this.addPlant(4.6, -4.6);
     this.addPlant(-4.6, 4.9);
   },
@@ -209,7 +279,6 @@ const Renderer = {
     const c = GAME_CONFIG.COUNTER;
     const group = new THREE.Group();
 
-    // Main L-feel reception desk
     const desk = new THREE.Mesh(
       new THREE.BoxGeometry(2.5, 0.92, 0.95),
       new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 })
@@ -219,7 +288,6 @@ const Renderer = {
     desk.receiveShadow = true;
     group.add(desk);
 
-    // Top dark surface
     const top = new THREE.Mesh(
       new THREE.BoxGeometry(2.6, 0.08, 1.05),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
@@ -228,7 +296,6 @@ const Renderer = {
     top.castShadow = true;
     group.add(top);
 
-    // Front Neon Accent Strip
     const neon = new THREE.Mesh(
       new THREE.BoxGeometry(2.3, 0.09, 0.05),
       new THREE.MeshBasicMaterial({ color: 0x22ff88 })
@@ -236,7 +303,6 @@ const Renderer = {
     neon.position.set(0, 0.55, 0.48);
     group.add(neon);
 
-    // Billing Monitor on Counter
     const mon = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 0.4, 0.08),
       new THREE.MeshStandardMaterial({ color: 0x0f172a })
@@ -252,7 +318,6 @@ const Renderer = {
     scr.position.set(0.45, 1.24, 0.0);
     group.add(scr);
 
-    // Invisible generous tap hitbox covering counter + front customer
     const hitBox = new THREE.Mesh(
       new THREE.BoxGeometry(3.2, 2.2, 2.5),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -272,7 +337,6 @@ const Renderer = {
       root.position.set(cfg.x, 0, cfg.z);
       root.rotation.y = cfg.rotY;
 
-      // 1. Locked Floor Pad
       const lockedGroup = new THREE.Group();
       const pad = new THREE.Mesh(
         new THREE.BoxGeometry(1.9, 0.08, 1.5),
@@ -294,13 +358,11 @@ const Renderer = {
       lockedGroup.add(border);
       root.add(lockedGroup);
 
-      // 2. Unlocked 3D Furniture Setup
       const unlockedGroup = new THREE.Group();
       let screenMat = null;
       let rgbStripMat = null;
 
       if (cfg.type === "pc" || cfg.type === "rgb") {
-        // Desk
         const deskColor = cfg.type === "rgb" ? 0x1e1b4b : 0xf8fafc;
         const desk = new THREE.Mesh(
           new THREE.BoxGeometry(1.85, 0.78, 0.92),
@@ -311,7 +373,6 @@ const Renderer = {
         desk.receiveShadow = true;
         unlockedGroup.add(desk);
 
-        // Monitor(s)
         screenMat = new THREE.MeshBasicMaterial({ color: cfg.color });
         const monCount = cfg.type === "rgb" ? 2 : 1;
         for (let m = 0; m < monCount; m++) {
@@ -329,7 +390,6 @@ const Renderer = {
           unlockedGroup.add(scr);
         }
 
-        // PC Tower
         const tower = new THREE.Mesh(
           new THREE.BoxGeometry(0.28, 0.56, 0.48),
           new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3 })
@@ -345,13 +405,11 @@ const Renderer = {
           unlockedGroup.add(strip);
         }
 
-        // Gaming Chair
         const chairColor = cfg.type === "rgb" ? 0xff2e97 : 0x2596ff;
         const chair = this.createGamingChair(chairColor);
         chair.position.set(0, 0, 1.12);
         unlockedGroup.add(chair);
       } else if (cfg.type === "ps5") {
-        // TV Stand + Big TV + Cozy Couch
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(2.0, 0.55, 0.65),
           new THREE.MeshStandardMaterial({ color: 0x1e293b })
@@ -373,7 +431,6 @@ const Renderer = {
         tvScreen.position.set(0, 1.15, -0.40);
         unlockedGroup.add(tvScreen);
 
-        // White PS5 Console
         const ps5 = new THREE.Mesh(
           new THREE.BoxGeometry(0.14, 0.42, 0.26),
           new THREE.MeshStandardMaterial({ color: 0xffffff })
@@ -381,7 +438,6 @@ const Renderer = {
         ps5.position.set(0.82, 0.76, -0.3);
         unlockedGroup.add(ps5);
 
-        // Cozy Sofa
         const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.75 });
         const seat = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.4, 0.85), sofaMat);
         seat.position.set(0, 0.2, 1.38);
@@ -393,7 +449,6 @@ const Renderer = {
         back.castShadow = true;
         unlockedGroup.add(back);
       } else if (cfg.type === "vr") {
-        // Futuristic Glowing Circular VR Platform + Sensor Arch
         const base = new THREE.Mesh(
           new THREE.CylinderGeometry(1.15, 1.25, 0.16, 20),
           new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.35 })
@@ -419,7 +474,6 @@ const Renderer = {
 
       root.add(unlockedGroup);
 
-      // Tap Hitbox for the Station
       const hitBox = new THREE.Mesh(
         new THREE.BoxGeometry(2.15, 2.2, 2.5),
         new THREE.MeshBasicMaterial({ visible: false })
@@ -431,7 +485,6 @@ const Renderer = {
 
       this.scene.add(root);
 
-      // Persistent DOM elements for this station
       const tagEl = document.createElement("div");
       tagEl.className = "world-tag";
       this.overlay.appendChild(tagEl);
@@ -482,7 +535,6 @@ const Renderer = {
   },
 
   buildProps() {
-    // 1. Split AC Unit on Back Wall
     this.propAC = new THREE.Group();
     const acBody = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 0.45, 0.36),
@@ -499,7 +551,6 @@ const Renderer = {
     this.propAC.position.set(0.4, 2.35, -5.5);
     this.scene.add(this.propAC);
 
-    // 2. Fiber Wi-Fi Router on Left Wall
     this.propWifi = new THREE.Group();
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.18, 0.58),
@@ -515,7 +566,6 @@ const Renderer = {
     this.propWifi.position.set(-5.25, 2.0, -2.7);
     this.scene.add(this.propWifi);
 
-    // 3. Energy Drinks & Snacks Vending Machine
     this.propVending = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 1.95, 1.15),
@@ -537,27 +587,29 @@ const Renderer = {
   },
 
   buildStaffMeshes() {
-    this.cashierMesh = this.createCharacterMesh(0x16c768, true);
+    this.cashierMesh = this.createCharacterMesh(0x16c768, true, false);
     this.cashierMesh.position.set(GAME_CONFIG.CASHIER_POS.x, 0, GAME_CONFIG.CASHIER_POS.z);
     this.scene.add(this.cashierMesh);
 
-    this.techMesh = this.createCharacterMesh(0x00d4ff, true);
+    this.techMesh = this.createCharacterMesh(0x00d4ff, true, false);
     this.scene.add(this.techMesh);
   },
 
-  createCharacterMesh(shirtColor, isStaff = false) {
+  createCharacterMesh(shirtColor, isStaff = false, isVip = false) {
     const group = new THREE.Group();
 
-    // Cute chunky body (Eatventure / My Little Restaurant pill style)
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(0.26, 0.32, 0.62, 12),
-      new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.55 })
+      new THREE.MeshStandardMaterial({
+        color: shirtColor,
+        roughness: isVip ? 0.3 : 0.55,
+        metalness: isVip ? 0.4 : 0
+      })
     );
     body.position.y = 0.45;
     body.castShadow = true;
     group.add(body);
 
-    // Legs
     const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
     const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 8), legMat);
     legL.position.set(-0.11, 0.12, 0);
@@ -567,7 +619,6 @@ const Renderer = {
     legR.position.set(0.11, 0.12, 0);
     group.add(legR);
 
-    // Head
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.28, 14, 14),
       new THREE.MeshStandardMaterial({ color: 0xffd5b0, roughness: 0.6 })
@@ -576,20 +627,38 @@ const Renderer = {
     head.castShadow = true;
     group.add(head);
 
-    // Gaming Headphones / Staff Cap
     const band = new THREE.Mesh(
       new THREE.TorusGeometry(0.27, 0.045, 8, 16, Math.PI),
-      new THREE.MeshStandardMaterial({ color: isStaff ? 0xfacc15 : 0x0f172a })
+      new THREE.MeshStandardMaterial({ color: isStaff || isVip ? 0xfacc15 : 0x0f172a })
     );
     band.position.y = 0.99;
     group.add(band);
 
-    const earMat = new THREE.MeshBasicMaterial({ color: isStaff ? 0xfacc15 : 0x00f0ff });
+    const earMat = new THREE.MeshBasicMaterial({ color: isVip ? 0xffd700 : isStaff ? 0xfacc15 : 0x00f0ff });
     [-0.27, 0.27].forEach((ex) => {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), earMat);
       ear.position.set(ex, 0.96, 0);
       group.add(ear);
     });
+
+    if (isVip) {
+      // Golden Crown
+      const crown = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.19, 0.14, 0.16, 6),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x775500, metalness: 0.7, roughness: 0.2 })
+      );
+      crown.position.y = 1.32;
+      group.add(crown);
+
+      // Glowing Golden Floor Halo
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.45, 0.04, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffd700 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 0.05;
+      group.add(halo);
+    }
 
     return group;
   },
@@ -640,20 +709,43 @@ const Renderer = {
   draw(dt) {
     this.time += dt;
 
-    // 1. Animate Stations & Project Labels
+    // 1. Update 3D Coins & Particle Bursts
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        if (p.mat) p.mat.dispose();
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vy -= 12.5 * dt; // gravity
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      if (p.mesh.position.y < 0.14) {
+        p.mesh.position.y = 0.14;
+        p.vy *= -0.45; // bounce!
+        p.vx *= 0.7;
+        p.vz *= 0.7;
+      }
+      p.mesh.rotation.y += p.spin * dt;
+      const scale = Math.min(1, p.life * 2.5);
+      p.mesh.scale.setScalar(scale);
+    }
+
+    // 2. Animate Stations & Labels
     GAME_CONFIG.STATIONS.forEach((cfg) => {
       const st = GameState.data.stations[cfg.id];
       const view = this.stationViews[cfg.id];
       const isOccupied = Boolean(Entities.occupiedStations[cfg.id]);
 
-      // Pop-in spring animation on unlock/upgrade
       if (view.popScale < 1) {
         view.popScale = Math.min(1, view.popScale + dt * 4.2);
         const s = view.popScale;
         view.unlockedGroup.scale.set(s, s, s);
       }
 
-      // Dynamic RGB / Screen glow
       if (st.unlocked && view.screenMat) {
         if (st.needsClean) {
           view.screenMat.color.setHex(Math.sin(this.time * 12) > 0 ? 0xff2e55 : 0x550011);
@@ -666,7 +758,6 @@ const Renderer = {
         }
       }
 
-      // Station Floating Badges
       if (!st.unlocked) {
         const pos = this.projectToScreen(cfg.x, 0.55, cfg.z);
         view.tagEl.style.display = "block";
@@ -690,7 +781,7 @@ const Renderer = {
           const cust = Entities.customers.find((c) => c.id === Entities.occupiedStations[cfg.id]);
           if (cust && cust.state === "playing") {
             const pct = Math.min(100, (cust.playProgress / cust.playDuration) * 100);
-            const pos = this.projectToScreen(cfg.seatX, 1.85, cfg.seatZ);
+            const pos = this.projectToScreen(cfg.seatX, 1.9, cfg.seatZ);
             view.progWrap.style.display = "block";
             view.progWrap.style.left = pos.x + "px";
             view.progWrap.style.top = pos.y + "px";
@@ -704,7 +795,7 @@ const Renderer = {
       }
     });
 
-    // 2. Counter Check-In Alert Tag
+    // 3. Counter Check-In Alert Tag
     const frontWaiting = Entities.customers.some(
       (c) => c.state === "waiting_counter" && c.queueIndex === 0
     );
@@ -717,7 +808,7 @@ const Renderer = {
       this.counterTagEl.style.display = "none";
     }
 
-    // 3. Sync Technician Mesh
+    // 4. Sync Technician Mesh
     if (this.techMesh.visible) {
       const t = Entities.technician;
       const bob = t.isMoving ? Math.abs(Math.sin(t.walkPhase)) * 0.14 : 0;
@@ -725,13 +816,15 @@ const Renderer = {
       this.techMesh.rotation.y = t.rotY;
     }
 
-    // 4. Sync Customer 3D Meshes
+    // 5. Sync Customer 3D Meshes & VIP Badges
     const activeIds = new Set();
+    const activeVipIds = new Set();
+
     Entities.customers.forEach((c) => {
       activeIds.add(c.id);
       let mesh = this.customerMeshes.get(c.id);
       if (!mesh) {
-        mesh = this.createCharacterMesh(c.color, false);
+        mesh = this.createCharacterMesh(c.color, false, c.isVip);
         this.scene.add(mesh);
         this.customerMeshes.set(c.id, mesh);
       }
@@ -746,6 +839,21 @@ const Renderer = {
 
       mesh.position.set(c.x, y, c.z);
       mesh.rotation.y = c.rotY;
+
+      if (c.isVip && c.state !== "leaving" && c.state !== "playing") {
+        activeVipIds.add(c.id);
+        let tag = this.vipDomMap.get(c.id);
+        if (!tag) {
+          tag = document.createElement("div");
+          tag.className = "world-tag tag-vip";
+          tag.textContent = "👑 VIP 3x";
+          this.overlay.appendChild(tag);
+          this.vipDomMap.set(c.id, tag);
+        }
+        const pos = this.projectToScreen(c.x, y + 1.65, c.z);
+        tag.style.left = pos.x + "px";
+        tag.style.top = pos.y + "px";
+      }
     });
 
     for (const [id, mesh] of this.customerMeshes.entries()) {
@@ -755,7 +863,14 @@ const Renderer = {
       }
     }
 
-    // 5. Sync Floating Popups
+    for (const [id, el] of this.vipDomMap.entries()) {
+      if (!activeVipIds.has(id)) {
+        el.remove();
+        this.vipDomMap.delete(id);
+      }
+    }
+
+    // 6. Sync Floating Popups
     const activeFloatIds = new Set();
     Entities.floatingTexts.forEach((ft) => {
       activeFloatIds.add(ft.id);
@@ -781,7 +896,6 @@ const Renderer = {
       }
     }
 
-    // 6. Render 3D Scene
     this.renderer.render(this.scene, this.camera);
   }
 };
