@@ -2,9 +2,9 @@ const AdsManager = {
   // Google Official Test IDs (Testing vakhte account safe rakhva — Play Store launch pehla real IDs mukjo)
   CONFIG: {
     testingMode: true,
-    bannerId: "ca-app-pub-3940256099942544/6300978111",
-    interstitialId: "ca-app-pub-3940256099942544/1033173712",
-    rewardedId: "ca-app-pub-3940256099942544/5224354917",
+    bannerId: "ca-app-pub-9566636476372749/5091357061",
+    interstitialId: "ca-app-pub-9566636476372749/8993099743",
+    rewardedId: "ca-app-pub-9566636476372749/4943183251",
     interstitialCooldownMs: 180000 // Max 1 interstitial every 3 minutes
   },
 
