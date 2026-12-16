@@ -43,8 +43,12 @@ html, body {
   width: 100%;
   height: 100%;
   display: block;
-  touch-action: manipulation;
-  cursor: pointer;
+  touch-action: none;
+  cursor: grab;
+}
+
+#game-canvas:active {
+  cursor: grabbing;
 }
 
 /* 3D Projected World Overlay */

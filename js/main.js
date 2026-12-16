@@ -3,9 +3,24 @@
   let saveTimer = 0;
   let uiCashCache = -1;
 
-  let isDragging = false;
-  let lastX = 0;
+  // Multi-touch gesture tracking (Mobile Slide + Pinch-to-Zoom + Desktop Mouse)
+  const pointers = new Map();
   let movedDist = 0;
+  let wasPinching = false;
+  let lastPinchDist = 0;
+  let lastMidX = 0;
+  let lastMidY = 0;
+
+  function getPinchMetrics() {
+    const pts = Array.from(pointers.values());
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.hypot(dx, dy),
+      mx: (pts[0].x + pts[1].x) / 2,
+      my: (pts[0].y + pts[1].y) / 2
+    };
+  }
 
   function init() {
     SoundFX.init();
@@ -16,64 +31,74 @@
 
     canvas.addEventListener("pointerdown", (e) => {
       SoundFX.unlock();
-      isDragging = true;
-      lastX = e.clientX;
-      movedDist = 0;
-    });
+      if (canvas.setPointerCapture) {
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {}
+      }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    window.addEventListener("pointermove", (e) => {
-      if (!isDragging) return;
-      const dx = e.clientX - lastX;
-      lastX = e.clientX;
-      movedDist += Math.abs(dx);
-      if (movedDist > 6) Renderer.rotateCamera(-dx * 0.0055);
-    });
-
-    window.addEventListener("pointerup", (e) => {
-      if (!isDragging) return;
-      isDragging = false;
-
-      if (movedDist < 10) {
-        const hit = Renderer.pickObject(e.clientX, e.clientY);
-        if (!hit) {
-          UI.closeDrawer();
-          UI.closeStationSheet();
-          return;
-        }
-
-        if (hit.type === "counter") {
-          UI.closeDrawer();
-          UI.closeStationSheet();
-          Entities.checkInFrontCustomer(true);
-        } else if (hit.type === "station") {
-          handleStationTap(hit.id);
-        } else if (hit.type === "snackbar") {
-          UI.closeStationSheet();
-          if (GameState.data.snackBarLevel === 0) {
-            UI.buySnackBar();
-          } else {
-            UI.openDrawer("cafe");
-          }
-        } else if (hit.type === "expand") {
-          UI.closeDrawer();
-          UI.closeStationSheet();
-          UI.buyZone2Expansion();
-        } else if (hit.type === "vip") {
-          UI.closeDrawer();
-          UI.closeStationSheet();
-          UI.openVipModal();
-        }
+      if (pointers.size === 1) {
+        movedDist = 0;
+        wasPinching = false;
+      } else if (pointers.size === 2) {
+        wasPinching = true;
+        const m = getPinchMetrics();
+        lastPinchDist = m.dist;
+        lastMidX = m.mx;
+        lastMidY = m.my;
       }
     });
 
-    window.addEventListener("pointercancel", () => {
-      isDragging = false;
+    canvas.addEventListener("pointermove", (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size === 1 && !wasPinching) {
+        movedDist += Math.hypot(dx, dy);
+        if (movedDist > 5) {
+          Renderer.panCamera(dx, dy);
+        }
+      } else if (pointers.size === 2) {
+        const m = getPinchMetrics();
+        if (lastPinchDist > 10 && m.dist > 10) {
+          Renderer.zoomByRatio(lastPinchDist / m.dist);
+        }
+        Renderer.panCamera(m.mx - lastMidX, m.my - lastMidY);
+        lastPinchDist = m.dist;
+        lastMidX = m.mx;
+        lastMidY = m.my;
+      }
     });
 
+    function onPointerEnd(e) {
+      if (!pointers.has(e.pointerId)) return;
+      const wasSingleTap = pointers.size === 1 && !wasPinching && movedDist < 12;
+      pointers.delete(e.pointerId);
+
+      if (pointers.size === 0) {
+        wasPinching = false;
+      }
+
+      if (wasSingleTap) {
+        handleCanvasTap(e.clientX, e.clientY);
+      }
+    }
+
+    canvas.addEventListener("pointerup", onPointerEnd);
+    canvas.addEventListener("pointercancel", onPointerEnd);
+
+    // Desktop Mouse Wheel Zoom
     canvas.addEventListener(
       "wheel",
-      (e) => Renderer.zoomCamera(e.deltaY * 0.0007),
-      { passive: true }
+      (e) => {
+        e.preventDefault();
+        Renderer.zoomCamera(e.deltaY * 0.0008);
+      },
+      { passive: false }
     );
 
     // Strict No Offline Earning
@@ -87,6 +112,38 @@
 
     window.addEventListener("beforeunload", () => GameState.save());
     requestAnimationFrame(loop);
+  }
+
+  function handleCanvasTap(clientX, clientY) {
+    const hit = Renderer.pickObject(clientX, clientY);
+    if (!hit) {
+      UI.closeDrawer();
+      UI.closeStationSheet();
+      return;
+    }
+
+    if (hit.type === "counter") {
+      UI.closeDrawer();
+      UI.closeStationSheet();
+      Entities.checkInFrontCustomer(true);
+    } else if (hit.type === "station") {
+      handleStationTap(hit.id);
+    } else if (hit.type === "snackbar") {
+      UI.closeStationSheet();
+      if (GameState.data.snackBarLevel === 0) {
+        UI.buySnackBar();
+      } else {
+        UI.openDrawer("cafe");
+      }
+    } else if (hit.type === "expand") {
+      UI.closeDrawer();
+      UI.closeStationSheet();
+      UI.buyExpansion(hit.id);
+    } else if (hit.type === "vip") {
+      UI.closeDrawer();
+      UI.closeStationSheet();
+      UI.openVipModal();
+    }
   }
 
   function handleStationTap(stationId) {

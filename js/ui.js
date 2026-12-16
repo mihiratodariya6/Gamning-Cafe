@@ -68,7 +68,6 @@ const UI = {
       this.soundBtn.textContent = muted ? "🔇" : "🔊";
     });
 
-    // World Map Open/Close Buttons
     document.getElementById("map-dock-btn").addEventListener("click", () => {
       SoundFX.unlock();
       this.openWorldMap();
@@ -129,7 +128,7 @@ const UI = {
         GameState.reset();
         Entities.reset();
         Renderer.syncUpgrades();
-        Renderer.resize();
+        Renderer.resetCameraView();
         this.renderAll();
       }
     });
@@ -137,7 +136,6 @@ const UI = {
     this.renderAll();
   },
 
-  // --- STEP 4: Multi-Cafe World Map ---
   openWorldMap() {
     this.closeDrawer();
     this.closeStationSheet();
@@ -218,7 +216,7 @@ const UI = {
     const cfg = GameState.getActiveCafeConfig();
     Entities.reset();
     Renderer.syncUpgrades();
-    Renderer.resize();
+    Renderer.resetCameraView();
     Renderer.spawnBurst(0.5, 0, "confetti", 32);
     if (isUnlock) {
       SoundFX.playRushStart();
@@ -390,9 +388,7 @@ const UI = {
     if (this.activeStationId !== null && !this.stationSheetEl.classList.contains("hidden")) {
       this.renderStationSheet();
     }
-    if (!this.worldMapEl.classList.contains("hidden")) {
-      this.renderWorldMap();
-    }
+    if (!this.worldMapEl.classList.contains("hidden")) this.renderWorldMap();
   },
 
   updateCash() {
@@ -419,8 +415,9 @@ const UI = {
       return lvl < cfg.maxLevel && cash >= GameState.getStaffCost(cfg.id);
     });
 
-    const canExpand =
-      !GameState.data.expansions.zone2 && cash >= GameState.getExpansionCost("zone2");
+    const canExpand = ["zone2", "zone3", "zone4"].some(
+      (id) => !GameState.data.expansions[id] && cash >= GameState.getExpansionCost(id)
+    );
 
     const canSnackBar =
       GameState.data.snackBarLevel < GAME_CONFIG.SNACK_BAR.maxLevel &&
@@ -450,23 +447,24 @@ const UI = {
     });
   },
 
-  buyZone2Expansion() {
-    if (GameState.data.expansions.zone2) return false;
-    const cost = GameState.getExpansionCost("zone2");
+  buyExpansion(expId) {
+    const exp = GAME_CONFIG.EXPANSIONS[expId];
+    if (!exp || GameState.data.expansions[expId]) return false;
+
+    const cost = GameState.getExpansionCost(expId);
     if (!GameState.spendCash(cost)) {
       SoundFX.playError();
-      const exp = GAME_CONFIG.EXPANSIONS.zone2;
       Entities.addFloatingText(exp.x, exp.z, `Need $${GameState.formatCash(cost)}`, "#ffd166");
       return false;
     }
 
-    GameState.data.expansions.zone2 = true;
+    GameState.data.expansions[expId] = true;
     GameState.save();
     SoundFX.playUnlock();
     Renderer.syncUpgrades();
-    Renderer.triggerZone2Pop();
-    Renderer.spawnBurst(8.6, 0, "confetti", 32);
-    Entities.addFloatingText(8.6, 0, "🏗️ ZONE 2 EXPANDED!", "#ffe259");
+    Renderer.triggerExpansionPop(expId);
+    Renderer.spawnBurst(exp.x, exp.z, "confetti", 35);
+    Entities.addFloatingText(exp.x, exp.z, `🏗️ ${exp.shortLabel} OPEN!`, "#ffe259");
     this.renderAll();
     return true;
   },
@@ -575,18 +573,21 @@ const UI = {
         );
       });
     } else if (this.activeTab === "cafe") {
-      const exp = GAME_CONFIG.EXPANSIONS.zone2;
-      const expUnlocked = GameState.data.expansions.zone2;
-      const expCost = GameState.getExpansionCost("zone2");
-      this.appendCard(
-        `🏗️ ${exp.name}`,
-        exp.desc,
-        expUnlocked ? "EXPANDED ✓" : `Expand $${GameState.formatCash(expCost)}`,
-        expUnlocked ? null : expCost,
-        "expand-btn",
-        () => this.buyZone2Expansion(),
-        !expUnlocked
-      );
+      // All 3 Land Expansions (Zone 2, Zone 3, Zone 4)
+      ["zone2", "zone3", "zone4"].forEach((id) => {
+        const exp = GAME_CONFIG.EXPANSIONS[id];
+        const unlocked = Boolean(GameState.data.expansions[id]);
+        const cost = GameState.getExpansionCost(id);
+        this.appendCard(
+          `🏗️ ${exp.name}`,
+          exp.desc,
+          unlocked ? "EXPANDED ✓" : `Expand $${GameState.formatCash(cost)}`,
+          unlocked ? null : cost,
+          "expand-btn",
+          () => this.buyExpansion(id),
+          !unlocked
+        );
+      });
 
       const sb = GAME_CONFIG.SNACK_BAR;
       const sbLvl = GameState.data.snackBarLevel;

@@ -7,8 +7,6 @@ const Entities = {
   nextFloatId: 1,
   spawnTimer: 0.4,
   cashierTimer: 0,
-
-  // Esports Rush Mode (2x Cash + Disco Lights)
   rushTimer: 0,
 
   outsideVip: null,
@@ -113,7 +111,7 @@ const Entities = {
       tz: spot.z,
       rotY: -Math.PI / 2,
       walkPhase: Math.random() * 6,
-      speed: 2.9,
+      speed: 3.1,
       color,
       state: "walking_to_queue",
       queueIndex: qCount,
@@ -253,10 +251,11 @@ const Entities = {
       this.rushTimer = Math.max(0, this.rushTimer - dt);
     }
 
+    // Spawn faster as you expand into Zone 2, Zone 3, and Zone 4!
     const wifiLvl = GameState.data.cafe.wifi;
-    const zoneBonus = GameState.data.expansions.zone2 ? 0.6 : 0;
+    const extraZones = GameState.getUnlockedZoneCount() - 1;
     const rushFactor = this.isRushActive() ? 0.65 : 1.0;
-    const spawnInterval = Math.max(0.9, (4.2 - wifiLvl * 0.35 - zoneBonus) * rushFactor);
+    const spawnInterval = Math.max(0.6, (4.0 - wifiLvl * 0.28 - extraZones * 0.55) * rushFactor);
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnCustomer();
@@ -271,7 +270,7 @@ const Entities = {
         (c) => c.state === "waiting_counter" && c.queueIndex === 0
       );
       if (front && this.findFreeCleanStation()) {
-        const checkTime = Math.max(0.3, 1.6 - (cashierLvl - 1) * 0.25);
+        const checkTime = Math.max(0.22, 1.5 - (cashierLvl - 1) * 0.2);
         this.cashierTimer += dt;
         if (this.cashierTimer >= checkTime) {
           this.cashierTimer = 0;
@@ -313,7 +312,7 @@ const Entities = {
           }
         }
       } else if (c.state === "walking_to_seat") {
-        if (this.moveTowards(c, c.tx, c.tz, c.speed * 1.2, dt)) {
+        if (this.moveTowards(c, c.tx, c.tz, c.speed * 1.45, dt)) {
           const cfg = GAME_CONFIG.STATIONS[c.stationId];
           c.state = "playing";
           c.rotY = cfg.sitRotY;
@@ -323,7 +322,7 @@ const Entities = {
         c.walkPhase += dt * 7;
         if (c.playProgress >= c.playDuration) this.finishSession(c);
       } else if (c.state === "walking_to_snack") {
-        if (this.moveTowards(c, c.tx, c.tz, c.speed * 1.1, dt)) {
+        if (this.moveTowards(c, c.tx, c.tz, c.speed * 1.2, dt)) {
           c.state = "buying_snack";
           c.snackProgress = 0;
           c.rotY = Math.PI / 2;
@@ -334,7 +333,7 @@ const Entities = {
           this.finishSnackOrder(c);
         }
       } else if (c.state === "leaving") {
-        if (this.moveTowards(c, GAME_CONFIG.DOOR.x + 0.6, GAME_CONFIG.DOOR.z + 1.4, c.speed * 1.25, dt)) {
+        if (this.moveTowards(c, GAME_CONFIG.DOOR.x + 0.6, GAME_CONFIG.DOOR.z + 1.4, c.speed * 1.45, dt)) {
           this.customers.splice(i, 1);
         }
       }
@@ -476,7 +475,7 @@ const Entities = {
         tech.targetStationId = dirty.id;
         tech.cleanTimer = 0;
       } else {
-        tech.isMoving = !this.moveTowards(tech, 0.6, 0.7, 2.2, dt);
+        tech.isMoving = !this.moveTowards(tech, 0.6, 0.7, 2.5, dt);
         return;
       }
     }
@@ -488,11 +487,11 @@ const Entities = {
     }
 
     const cfg = GAME_CONFIG.STATIONS[st.id];
-    const arrived = this.moveTowards(tech, cfg.seatX, cfg.seatZ, 3.4 + level * 0.45, dt);
+    const arrived = this.moveTowards(tech, cfg.seatX, cfg.seatZ, 4.2 + level * 0.55, dt);
     tech.isMoving = !arrived;
 
     if (arrived) {
-      const cleanDuration = Math.max(0.32, 1.5 - (level - 1) * 0.24);
+      const cleanDuration = Math.max(0.28, 1.4 - (level - 1) * 0.18);
       tech.cleanTimer += dt;
       if (tech.cleanTimer >= cleanDuration) {
         this.cleanStation(st.id);

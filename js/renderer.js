@@ -8,11 +8,15 @@ const Renderer = {
   pointer: new THREE.Vector2(),
   time: 0,
 
-  baseDist: 22,
+  // Smooth damped camera state (Pan X/Z + Zoom In/Out)
+  baseDist: 23,
   camYaw: 0.72,
   camZoom: 1.0,
-  lookX: 0.6,
-  targetLookX: 0.6,
+  targetZoom: 1.0,
+  lookX: 1.2,
+  lookZ: 0.2,
+  targetLookX: 1.2,
+  targetLookZ: 0.2,
 
   interactables: [],
   stationViews: {},
@@ -24,9 +28,10 @@ const Renderer = {
   neonFill: null,
   baseNeonFillHex: 0x38bdf8,
 
-  zone2: null,
-  zone2Pop: 1,
-  expandTagEl: null,
+  zone1BackWall: null,
+  expZones: {},
+  expPops: { zone2: 1, zone3: 1, zone4: 1 },
+  expandTagEls: {},
 
   snackBar: null,
   snackPop: 1,
@@ -62,7 +67,7 @@ const Renderer = {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 160);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 220);
 
     this.coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12);
     this.coinMat = new THREE.MeshStandardMaterial({
@@ -76,12 +81,12 @@ const Renderer = {
     this.scene.add(new THREE.HemisphereLight(0xf0f6ff, 0x3b446b, 0.95));
 
     const dir = new THREE.DirectionalLight(0xfff5e4, 0.95);
-    dir.position.set(14, 22, 16);
+    dir.position.set(16, 28, 18);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
     dir.shadow.camera.near = 2;
-    dir.shadow.camera.far = 65;
-    const d = 17;
+    dir.shadow.camera.far = 90;
+    const d = 24;
     dir.shadow.camera.left = -d;
     dir.shadow.camera.right = d;
     dir.shadow.camera.top = d;
@@ -89,25 +94,35 @@ const Renderer = {
     dir.shadow.bias = -0.001;
     this.scene.add(dir);
 
-    this.neonFill = new THREE.PointLight(0x38bdf8, 0.6, 26);
-    this.neonFill.position.set(2, 4.5, -1);
+    this.neonFill = new THREE.PointLight(0x38bdf8, 0.65, 38);
+    this.neonFill.position.set(3, 6, -4);
     this.scene.add(this.neonFill);
 
     const envRes = CafeModels.buildEnvironment(this.scene);
     const shell = CafeModels.buildCafeShell(this.scene);
-    this.zone2 = CafeModels.buildZone2(
+    this.zone1BackWall = shell.backWallGroup;
+
+    const z2 = CafeModels.buildZone2(this.scene, this.interactables, shell.themeMats.wall, shell.themeMats.trim);
+    const z3 = CafeModels.buildZone3(
       this.scene,
       this.interactables,
       shell.themeMats.wall,
-      shell.themeMats.trim
+      shell.themeMats.trim,
+      shell.themeMats.floorA,
+      shell.themeMats.floorB
+    );
+    const z4 = CafeModels.buildZone4(
+      this.scene,
+      this.interactables,
+      shell.themeMats.wall,
+      shell.themeMats.trim,
+      z2.themeMats.z2A,
+      z2.themeMats.z2B
     );
 
-    this.themeMats = {
-      ...envRes.themeMats,
-      ...shell.themeMats,
-      ...this.zone2.themeMats
-    };
-    this.neonMats = [...shell.neonMats, ...this.zone2.neonMats];
+    this.expZones = { zone2: z2, zone3: z3, zone4: z4 };
+    this.themeMats = { ...envRes.themeMats, ...shell.themeMats, ...z2.themeMats };
+    this.neonMats = [...shell.neonMats, ...z2.neonMats, ...z3.neonMats, ...z4.neonMats];
 
     this.snackBar = CafeModels.buildSnackBar(this.scene, this.interactables);
     CafeModels.buildCounter(this.scene, this.interactables);
@@ -127,7 +142,6 @@ const Renderer = {
     this.syncUpgrades();
   },
 
-  // STEP 4: Instantly transforms the entire 3D world to match the active Cafe theme!
   applyCafeTheme() {
     const cafeCfg = GameState.getActiveCafeConfig();
     if (!cafeCfg || !cafeCfg.theme) return;
@@ -147,9 +161,7 @@ const Renderer = {
     this.baseNeonFillHex = t.neon1;
     this.neonMats.forEach((n) => {
       n.baseHex = t[n.role] || t.neon1;
-      if (!Entities.isRushActive()) {
-        n.mat.color.setHex(n.baseHex);
-      }
+      if (!Entities.isRushActive()) n.mat.color.setHex(n.baseHex);
     });
   },
 
@@ -175,10 +187,13 @@ const Renderer = {
     this.counterTagEl.style.display = "none";
     this.overlay.appendChild(this.counterTagEl);
 
-    this.expandTagEl = document.createElement("div");
-    this.expandTagEl.className = "world-tag tag-expand";
-    this.expandTagEl.style.display = "none";
-    this.overlay.appendChild(this.expandTagEl);
+    ["zone2", "zone3", "zone4"].forEach((id) => {
+      const el = document.createElement("div");
+      el.className = "world-tag tag-expand";
+      el.style.display = "none";
+      this.overlay.appendChild(el);
+      this.expandTagEls[id] = el;
+    });
 
     this.snackTagEl = document.createElement("div");
     this.snackTagEl.className = "world-tag tag-snack";
@@ -232,20 +247,46 @@ const Renderer = {
     this.camera.updateProjectionMatrix();
 
     const aspect = w / h;
-    const expandedBoost = GameState.data && GameState.data.expansions.zone2 ? 1.18 : 1.0;
-    const rawDist = aspect < 0.7 ? Math.min(36, 19.5 / aspect) : aspect < 1.1 ? 25.5 : 22.5;
-    this.baseDist = rawDist * expandedBoost;
+    this.baseDist = aspect < 0.7 ? Math.min(35, 19.5 / aspect) : aspect < 1.1 ? 26.0 : 23.0;
     this.updateCamera();
   },
 
-  rotateCamera(deltaYaw) {
-    this.camYaw = Math.max(0.25, Math.min(1.25, this.camYaw + deltaYaw));
-    this.updateCamera();
+  // Smooth Mobile/Desktop Pan (Left, Right, Up, Down across the 4-Zone Mega Cafe)
+  panCamera(dx, dy) {
+    const scale = (this.baseDist * this.targetZoom) * 0.00145;
+    const cosY = Math.cos(this.camYaw);
+    const sinY = Math.sin(this.camYaw);
+
+    // Move look target naturally with finger slide
+    this.targetLookX -= dx * scale * cosY + dy * scale * 1.35 * sinY;
+    this.targetLookZ += dx * scale * sinY - dy * scale * 1.35 * cosY;
+
+    // Keep camera neatly within the massive 4-zone campus bounds
+    this.targetLookX = Math.max(-5.5, Math.min(11.5, this.targetLookX));
+    this.targetLookZ = Math.max(-12.5, Math.min(6.5, this.targetLookZ));
   },
 
   zoomCamera(deltaZoom) {
-    this.camZoom = Math.max(0.65, Math.min(1.5, this.camZoom + deltaZoom));
-    this.updateCamera();
+    this.targetZoom = Math.max(0.38, Math.min(1.85, this.targetZoom + deltaZoom));
+  },
+
+  zoomByRatio(ratio) {
+    this.targetZoom = Math.max(0.38, Math.min(1.85, this.targetZoom * ratio));
+  },
+
+  focusOn(x, z, zoom = null) {
+    this.targetLookX = Math.max(-5.5, Math.min(11.5, x));
+    this.targetLookZ = Math.max(-12.5, Math.min(6.5, z));
+    if (zoom !== null) {
+      this.targetZoom = Math.max(0.38, Math.min(1.85, zoom));
+    }
+  },
+
+  resetCameraView() {
+    const exp = GameState.data ? GameState.data.expansions : {};
+    this.targetLookX = exp.zone2 || exp.zone4 ? 3.2 : 1.0;
+    this.targetLookZ = exp.zone3 || exp.zone4 ? -3.2 : 0.4;
+    this.targetZoom = exp.zone3 || exp.zone4 ? 1.25 : 1.0;
   },
 
   updateCamera() {
@@ -254,9 +295,9 @@ const Renderer = {
     this.camera.position.set(
       this.lookX + Math.sin(this.camYaw) * horiz,
       d * 0.85,
-      0.85 + Math.cos(this.camYaw) * horiz
+      this.lookZ + Math.cos(this.camYaw) * horiz
     );
-    this.camera.lookAt(this.lookX, 0.25, 0.85);
+    this.camera.lookAt(this.lookX, 0.25, this.lookZ);
   },
 
   spawnCoins(x, z, count = 6) {
@@ -379,18 +420,31 @@ const Renderer = {
     this.snackPop = 0.25;
   },
 
-  triggerZone2Pop() {
-    this.zone2Pop = 0.25;
-    this.resize();
+  triggerExpansionPop(expId) {
+    this.expPops[expId] = 0.25;
+    const cfg = GAME_CONFIG.EXPANSIONS[expId];
+    if (cfg) this.focusOn(cfg.x * 0.6, cfg.z * 0.65);
   },
 
   syncUpgrades() {
     this.applyCafeTheme();
 
-    const z2Unlocked = Boolean(GameState.data.expansions.zone2);
-    this.zone2.lockedGroup.visible = !z2Unlocked;
-    this.zone2.unlockedGroup.visible = z2Unlocked;
-    this.targetLookX = z2Unlocked ? 3.1 : 1.1;
+    const exp = GameState.data.expansions;
+    // Zone 1 back wall opens when Zone 3 is unlocked; AC shifts to new back wall
+    if (this.zone1BackWall) this.zone1BackWall.visible = !exp.zone3;
+    if (this.propAC) this.propAC.position.set(0.4, 2.35, exp.zone3 ? -13.3 : -5.5);
+
+    // Zone 2 back wall opens when Zone 4 is unlocked
+    if (this.expZones.zone2 && this.expZones.zone2.backWallGroup) {
+      this.expZones.zone2.backWallGroup.visible = !exp.zone4;
+    }
+
+    ["zone2", "zone3", "zone4"].forEach((id) => {
+      const z = this.expZones[id];
+      const unlocked = Boolean(exp[id]);
+      z.lockedGroup.visible = !unlocked;
+      z.unlockedGroup.visible = unlocked;
+    });
 
     const sbUnlocked = GameState.data.snackBarLevel > 0;
     this.snackBar.lockedGroup.visible = !sbUnlocked;
@@ -446,6 +500,23 @@ const Renderer = {
   draw(dt) {
     this.time += dt;
 
+    // Silky-smooth camera inertia for Pan + Zoom
+    const lerpAmt = Math.min(1, dt * 12);
+    let camDirty = false;
+    if (Math.abs(this.lookX - this.targetLookX) > 0.004) {
+      this.lookX += (this.targetLookX - this.lookX) * lerpAmt;
+      camDirty = true;
+    }
+    if (Math.abs(this.lookZ - this.targetLookZ) > 0.004) {
+      this.lookZ += (this.targetLookZ - this.lookZ) * lerpAmt;
+      camDirty = true;
+    }
+    if (Math.abs(this.camZoom - this.targetZoom) > 0.002) {
+      this.camZoom += (this.targetZoom - this.camZoom) * lerpAmt;
+      camDirty = true;
+    }
+    if (camDirty) this.updateCamera();
+
     // Esports Rush Mode Disco Neon Lights
     const rushOn = Entities.isRushActive();
     if (rushOn) {
@@ -458,15 +529,13 @@ const Renderer = {
       this.neonFill.intensity = 0.65;
     }
 
-    if (Math.abs(this.lookX - this.targetLookX) > 0.01) {
-      this.lookX += (this.targetLookX - this.lookX) * Math.min(1, dt * 4);
-      this.updateCamera();
-    }
-
-    if (this.zone2Pop < 1) {
-      this.zone2Pop = Math.min(1, this.zone2Pop + dt * 3.5);
-      this.zone2.unlockedGroup.scale.set(1, this.zone2Pop, 1);
-    }
+    // Pop animations for Zones 2, 3, 4 & Snack Bar
+    ["zone2", "zone3", "zone4"].forEach((id) => {
+      if (this.expPops[id] < 1) {
+        this.expPops[id] = Math.min(1, this.expPops[id] + dt * 3.5);
+        this.expZones[id].unlockedGroup.scale.set(1, this.expPops[id], 1);
+      }
+    });
 
     if (this.snackPop < 1) {
       this.snackPop = Math.min(1, this.snackPop + dt * 4.2);
@@ -497,19 +566,22 @@ const Renderer = {
       p.mesh.scale.setScalar(Math.min(1, p.life * 2.5));
     }
 
-    // 2. Zone 2 Expand Tag
-    if (!GameState.data.expansions.zone2) {
-      const exp = GAME_CONFIG.EXPANSIONS.zone2;
-      const cost = GameState.getExpansionCost("zone2");
-      const pos = this.projectToScreen(exp.x, 0.75, exp.z);
-      this.expandTagEl.style.display = "block";
-      this.expandTagEl.style.left = pos.x + "px";
-      this.expandTagEl.style.top = pos.y + "px";
-      this.expandTagEl.className = "world-tag tag-expand" + (GameState.data.cash >= cost ? "" : " cant-afford");
-      this.expandTagEl.textContent = `🏗️ EXPAND WING • $${GameState.formatCash(cost)}`;
-    } else {
-      this.expandTagEl.style.display = "none";
-    }
+    // 2. Expansion Floating Tags (Zone 2, Zone 3, Zone 4)
+    ["zone2", "zone3", "zone4"].forEach((id) => {
+      const tagEl = this.expandTagEls[id];
+      if (!GameState.data.expansions[id]) {
+        const exp = GAME_CONFIG.EXPANSIONS[id];
+        const cost = GameState.getExpansionCost(id);
+        const pos = this.projectToScreen(exp.x, 0.75, exp.z);
+        tagEl.style.display = "block";
+        tagEl.style.left = pos.x + "px";
+        tagEl.style.top = pos.y + "px";
+        tagEl.className = "world-tag tag-expand" + (GameState.data.cash >= cost ? "" : " cant-afford");
+        tagEl.textContent = `🏗️ ${exp.shortLabel} • $${GameState.formatCash(cost)}`;
+      } else {
+        tagEl.style.display = "none";
+      }
+    });
 
     // 3. Coffee & Snack Bar Tag / Progress
     const sb = GAME_CONFIG.SNACK_BAR;

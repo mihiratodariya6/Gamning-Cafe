@@ -25,16 +25,17 @@ const CafeModels = {
     const groundMat = this.std(0x1a2238, 0.9);
     const grassMat = this.std(0x1e5631, 0.85);
 
-    env.add(this.box(36, 0.5, 28, groundMat, 3.2, -0.58, 1.5));
-    env.add(this.box(24, 0.12, 17, grassMat, 3.2, -0.32, 0.5));
+    // Massive ground plaza covering all 4 expandable zones
+    env.add(this.box(46, 0.5, 42, groundMat, 3.2, -0.58, -3.0));
+    env.add(this.box(26, 0.12, 26, grassMat, 3.2, -0.32, -3.5));
 
     const walkMat = this.std(0x64748b, 0.8);
-    env.add(this.box(24, 0.14, 2.3, walkMat, 3.2, -0.26, 7.25));
-    env.add(this.box(2.1, 0.14, 15, walkMat, 13.4, -0.26, 1.1));
-    env.add(this.box(36, 0.08, 3.8, this.std(0x1e2433, 0.9), 3.2, -0.32, 10.3));
+    env.add(this.box(26, 0.14, 2.3, walkMat, 3.2, -0.26, 7.25));
+    env.add(this.box(2.1, 0.14, 24, walkMat, 13.4, -0.26, -3.4));
+    env.add(this.box(46, 0.08, 3.8, this.std(0x1e2433, 0.9), 3.2, -0.32, 10.3));
 
     const stripeMat = this.basic(0xfacc15);
-    for (let sx = -11; sx <= 17; sx += 2.6) {
+    for (let sx = -15; sx <= 21; sx += 2.6) {
       env.add(this.box(1.3, 0.02, 0.14, stripeMat, sx, -0.27, 10.3));
     }
 
@@ -53,10 +54,12 @@ const CafeModels = {
     env.add(pylon);
 
     [
-      [13.8, -3.8],
-      [13.8, 2.2],
-      [-6.9, 6.8],
-      [-6.9, -2.5]
+      [14.2, -12.5],
+      [14.2, -5.0],
+      [14.2, 2.5],
+      [-7.2, 6.8],
+      [-7.2, -2.5],
+      [-7.2, -11.5]
     ].forEach(([tx, tz]) => this.addOutdoorTree(env, tx, tz));
 
     scene.add(env);
@@ -123,24 +126,31 @@ const CafeModels = {
     const wallMat = this.std(0x242d4a, 0.6);
     const trimMat = this.std(0x3b4875, 0.5);
     const boardMat = this.std(0x151b2e);
-    scene.add(this.box(11.4, 3.2, 0.35, wallMat, 0, 1.6, -5.85));
+
+    // Permanent Left Wall for Zone 1
     scene.add(this.box(0.35, 3.2, 12.2, wallMat, -5.55, 1.6, 0));
-    scene.add(this.box(11.1, 0.22, 0.08, boardMat, 0, 0.11, -5.65));
     scene.add(this.box(0.08, 0.22, 11.8, boardMat, -5.35, 0.11, 0));
-    scene.add(this.box(11.5, 0.14, 0.42, trimMat, 0, 3.25, -5.85));
     scene.add(this.box(0.42, 0.14, 12.3, trimMat, -5.55, 3.25, 0));
 
-    const backNeonMat = this.basic(0x00f0ff);
     const leftNeonMat = this.basic(0xff2e97);
-    neonMats.push({ mat: backNeonMat, role: "neon1", baseHex: 0x00f0ff, offset: 0.25 });
     neonMats.push({ mat: leftNeonMat, role: "neon2", baseHex: 0xff2e97, offset: 0.5 });
-    scene.add(this.box(11.0, 0.09, 0.08, backNeonMat, 0, 2.95, -5.64));
     scene.add(this.box(0.08, 0.09, 11.6, leftNeonMat, -5.34, 2.95, 0));
 
-    this.addWallPoster(scene, -2.9, 1.85, -5.65, 0, 0xff2e97, 0x1d4ed8);
-    this.addWallPoster(scene, 3.1, 1.85, -5.65, 0, 0x00f0ff, 0x7e22ce);
     this.addWallPoster(scene, -5.35, 1.85, -0.3, Math.PI / 2, 0x22ff88, 0x0f766e);
     this.addWallPoster(scene, -5.35, 1.85, 1.9, Math.PI / 2, 0xfacc15, 0xb91c1c);
+
+    // Removable Back Wall (automatically opens when Zone 3 unlocks!)
+    const backWallGroup = new THREE.Group();
+    backWallGroup.add(this.box(11.4, 3.2, 0.35, wallMat, 0, 1.6, -5.85));
+    backWallGroup.add(this.box(11.1, 0.22, 0.08, boardMat, 0, 0.11, -5.65));
+    backWallGroup.add(this.box(11.5, 0.14, 0.42, trimMat, 0, 3.25, -5.85));
+
+    const backNeonMat = this.basic(0x00f0ff);
+    neonMats.push({ mat: backNeonMat, role: "neon1", baseHex: 0x00f0ff, offset: 0.25 });
+    backWallGroup.add(this.box(11.0, 0.09, 0.08, backNeonMat, 0, 2.95, -5.64));
+    this.addWallPoster(backWallGroup, -2.9, 1.85, -5.65, 0, 0xff2e97, 0x1d4ed8);
+    this.addWallPoster(backWallGroup, 3.1, 1.85, -5.65, 0, 0x00f0ff, 0x7e22ce);
+    scene.add(backWallGroup);
 
     this.addEntranceDoorway(scene, GAME_CONFIG.DOOR.x, 5.95);
     scene.add(this.box(1.75, 0.06, 1.05, this.std(0x16c768, 0.7), GAME_CONFIG.DOOR.x, 0.02, GAME_CONFIG.DOOR.z));
@@ -151,8 +161,163 @@ const CafeModels = {
 
     return {
       neonMats,
+      backWallGroup,
       themeMats: { floorA, floorB, carpet: carpetMat, wall: wallMat, trim: trimMat }
     };
+  },
+
+  buildLockedPlot(expId, cx, cz, w, d, interactables) {
+    const lockedGroup = new THREE.Group();
+    const padMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.24, roughness: 0.7 });
+    lockedGroup.add(this.box(w, 0.1, d, padMat, cx, -0.18, cz));
+    lockedGroup.add(this.box(w + 0.1, 0.06, d + 0.1, new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true }), cx, -0.12, cz));
+
+    const coneMat = this.std(0xff6b00, 0.4);
+    const cbMat = this.std(0x1e293b);
+    const hw = w / 2 - 0.65;
+    const hd = d / 2 - 0.65;
+    [
+      [cx - hw, cz - hd],
+      [cx + hw, cz - hd],
+      [cx - hw, cz + hd],
+      [cx + hw, cz + hd]
+    ].forEach(([x, z]) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 10), coneMat);
+      cone.position.set(x, 0.15, z);
+      cone.castShadow = true;
+      lockedGroup.add(cone);
+      lockedGroup.add(this.box(0.54, 0.08, 0.54, cbMat, x, -0.15, z));
+    });
+
+    const hit = this.box(w + 0.2, 2.5, d + 0.2, new THREE.MeshBasicMaterial({ visible: false }), cx, 1.0, cz);
+    hit.userData = { type: "expand", id: expId };
+    lockedGroup.add(hit);
+    interactables.push(hit);
+    return lockedGroup;
+  },
+
+  buildZone2(scene, interactables, wallMat, trimMat) {
+    const lockedGroup = this.buildLockedPlot("zone2", 8.85, 0, 6.3, 11.8, interactables);
+    const unlockedGroup = new THREE.Group();
+    const neonMats = [];
+
+    unlockedGroup.add(this.box(6.7, 0.6, 12.2, this.std(0x1e253e, 0.7), 9.0, -0.31, 0));
+    const z2A = this.std(0x3b2f63, 0.6);
+    const z2B = this.std(0x2d244d, 0.6);
+    const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
+    for (let ix = 5; ix <= 10; ix++) {
+      for (let iz = -5; iz <= 5; iz++) {
+        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? z2A : z2B);
+        tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
+        tile.receiveShadow = true;
+        unlockedGroup.add(tile);
+      }
+    }
+
+    const divMat = this.basic(0xfacc15);
+    neonMats.push({ mat: divMat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.7 });
+    unlockedGroup.add(this.box(0.14, 0.06, 11.6, divMat, 5.45, 0.02, 0));
+
+    // Removable Zone 2 Back Wall (opens seamlessly when Zone 4 unlocks!)
+    const backWallGroup = new THREE.Group();
+    const backNeon2Mat = this.basic(0xfacc15);
+    neonMats.push({ mat: backNeon2Mat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.85 });
+    backWallGroup.add(this.box(6.7, 3.2, 0.35, wallMat, 9.0, 1.6, -5.85));
+    backWallGroup.add(this.box(6.8, 0.14, 0.42, trimMat, 9.0, 3.25, -5.85));
+    backWallGroup.add(this.box(6.4, 0.09, 0.08, backNeon2Mat, 9.0, 2.95, -5.64));
+    this.addWallPoster(backWallGroup, 8.4, 1.9, -5.65, 0, 0xfacc15, 0x9333ea);
+    unlockedGroup.add(backWallGroup);
+
+    this.addPlant(unlockedGroup, 11.6, -4.8);
+    this.addPlant(unlockedGroup, 11.6, 4.9);
+
+    scene.add(lockedGroup);
+    scene.add(unlockedGroup);
+    return { lockedGroup, unlockedGroup, backWallGroup, neonMats, themeMats: { z2A, z2B } };
+  },
+
+  // MEGA UPDATE: Zone 3 (Back-Left Mega Tournament Hall — +6 Setups)
+  buildZone3(scene, interactables, wallMat, trimMat, floorA, floorB) {
+    const lockedGroup = this.buildLockedPlot("zone3", 0.0, -9.85, 10.9, 7.2, interactables);
+    const unlockedGroup = new THREE.Group();
+    const neonMats = [];
+
+    unlockedGroup.add(this.box(11.4, 0.6, 7.9, this.std(0x1e253e, 0.7), 0, -0.31, -9.85));
+    const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
+    for (let ix = -5; ix <= 4; ix++) {
+      for (let iz = -12; iz <= -6; iz++) {
+        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? floorA : floorB);
+        tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
+        tile.receiveShadow = true;
+        unlockedGroup.add(tile);
+      }
+    }
+
+    // Glowing archway floor strip between Zone 1 and Zone 3
+    const stripMat = this.basic(0x00f0ff);
+    neonMats.push({ mat: stripMat, role: "neon1", baseHex: 0x00f0ff, offset: 0.35 });
+    unlockedGroup.add(this.box(10.8, 0.06, 0.14, stripMat, 0, 0.02, -5.9));
+
+    // Extended Left Wall & New Back Wall at z = -13.65
+    const boardMat = this.std(0x151b2e);
+    unlockedGroup.add(this.box(0.35, 3.2, 7.9, wallMat, -5.55, 1.6, -9.85));
+    unlockedGroup.add(this.box(0.42, 0.14, 8.0, trimMat, -5.55, 3.25, -9.85));
+    unlockedGroup.add(this.box(0.08, 0.22, 7.6, boardMat, -5.35, 0.11, -9.85));
+
+    unlockedGroup.add(this.box(11.4, 3.2, 0.35, wallMat, 0, 1.6, -13.65));
+    unlockedGroup.add(this.box(11.5, 0.14, 0.42, trimMat, 0, 3.25, -13.65));
+    unlockedGroup.add(this.box(11.1, 0.22, 0.08, boardMat, 0, 0.11, -13.45));
+
+    const leftNeon3 = this.basic(0xff2e97);
+    const backNeon3 = this.basic(0x00f0ff);
+    neonMats.push({ mat: leftNeon3, role: "neon2", baseHex: 0xff2e97, offset: 0.6 });
+    neonMats.push({ mat: backNeon3, role: "neon1", baseHex: 0x00f0ff, offset: 0.15 });
+    unlockedGroup.add(this.box(0.08, 0.09, 7.5, leftNeon3, -5.34, 2.95, -9.85));
+    unlockedGroup.add(this.box(11.0, 0.09, 0.08, backNeon3, 0, 2.95, -13.44));
+
+    this.addWallPoster(unlockedGroup, -2.8, 1.85, -13.45, 0, 0x00f0ff, 0x1d4ed8);
+    this.addWallPoster(unlockedGroup, 3.0, 1.85, -13.45, 0, 0xff2e97, 0x9333ea);
+    this.addWallPoster(unlockedGroup, -5.35, 1.85, -10.5, Math.PI / 2, 0x22ff88, 0x0f766e);
+    this.addPlant(unlockedGroup, -4.6, -12.6);
+    this.addPlant(unlockedGroup, 4.8, -12.6);
+
+    scene.add(lockedGroup);
+    scene.add(unlockedGroup);
+    return { lockedGroup, unlockedGroup, neonMats };
+  },
+
+  // MEGA UPDATE: Zone 4 (Back-Right VIP Esports Stadium — +4 Ultra Setups)
+  buildZone4(scene, interactables, wallMat, trimMat, z2A, z2B) {
+    const lockedGroup = this.buildLockedPlot("zone4", 8.85, -9.85, 6.3, 7.2, interactables);
+    const unlockedGroup = new THREE.Group();
+    const neonMats = [];
+
+    unlockedGroup.add(this.box(6.7, 0.6, 7.9, this.std(0x1e253e, 0.7), 9.0, -0.31, -9.85));
+    const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
+    for (let ix = 5; ix <= 10; ix++) {
+      for (let iz = -12; iz <= -6; iz++) {
+        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? z2A : z2B);
+        tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
+        tile.receiveShadow = true;
+        unlockedGroup.add(tile);
+      }
+    }
+
+    const goldMat = this.basic(0xfacc15);
+    neonMats.push({ mat: goldMat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.9 });
+    unlockedGroup.add(this.box(0.14, 0.06, 7.6, goldMat, 5.45, 0.02, -9.85));
+    unlockedGroup.add(this.box(6.4, 0.06, 0.14, goldMat, 8.85, 0.02, -5.9));
+
+    unlockedGroup.add(this.box(6.7, 3.2, 0.35, wallMat, 9.0, 1.6, -13.65));
+    unlockedGroup.add(this.box(6.8, 0.14, 0.42, trimMat, 9.0, 3.25, -13.65));
+    unlockedGroup.add(this.box(6.4, 0.09, 0.08, goldMat, 9.0, 2.95, -13.44));
+
+    this.addWallPoster(unlockedGroup, 8.6, 1.9, -13.45, 0, 0xfacc15, 0xb91c1c);
+    this.addPlant(unlockedGroup, 11.6, -12.6);
+
+    scene.add(lockedGroup);
+    scene.add(unlockedGroup);
+    return { lockedGroup, unlockedGroup, neonMats };
   },
 
   buildSnackBar(scene, interactables) {
@@ -198,67 +363,6 @@ const CafeModels = {
 
     scene.add(root);
     return { lockedGroup, unlockedGroup };
-  },
-
-  buildZone2(scene, interactables, sharedWallMat, sharedTrimMat) {
-    const lockedGroup = new THREE.Group();
-    const unlockedGroup = new THREE.Group();
-    const neonMats = [];
-
-    const padMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.25, roughness: 0.7 });
-    lockedGroup.add(this.box(6.3, 0.1, 11.8, padMat, 8.85, -0.18, 0));
-    lockedGroup.add(this.box(6.4, 0.06, 11.9, new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true }), 8.85, -0.12, 0));
-
-    const coneMat = this.std(0xff6b00, 0.4);
-    const cbMat = this.std(0x1e293b);
-    [
-      [6.4, -4.8],
-      [11.3, -4.8],
-      [6.4, 4.8],
-      [11.3, 4.8]
-    ].forEach(([cx, cz]) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 10), coneMat);
-      cone.position.set(cx, 0.15, cz);
-      cone.castShadow = true;
-      lockedGroup.add(cone);
-      lockedGroup.add(this.box(0.54, 0.08, 0.54, cbMat, cx, -0.15, cz));
-    });
-
-    const expandHit = this.box(6.4, 2.5, 11.8, new THREE.MeshBasicMaterial({ visible: false }), 8.85, 1.0, 0);
-    expandHit.userData = { type: "expand", id: "zone2" };
-    lockedGroup.add(expandHit);
-    interactables.push(expandHit);
-
-    unlockedGroup.add(this.box(6.7, 0.6, 12.2, this.std(0x1e253e, 0.7), 9.0, -0.31, 0));
-    const z2A = this.std(0x3b2f63, 0.6);
-    const z2B = this.std(0x2d244d, 0.6);
-    const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
-    for (let ix = 5; ix <= 10; ix++) {
-      for (let iz = -5; iz <= 5; iz++) {
-        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? z2A : z2B);
-        tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
-        tile.receiveShadow = true;
-        unlockedGroup.add(tile);
-      }
-    }
-
-    const divMat = this.basic(0xfacc15);
-    const backNeon2Mat = this.basic(0xfacc15);
-    neonMats.push({ mat: divMat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.7 });
-    neonMats.push({ mat: backNeon2Mat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.85 });
-
-    unlockedGroup.add(this.box(0.14, 0.06, 11.6, divMat, 5.45, 0.02, 0));
-    unlockedGroup.add(this.box(6.7, 3.2, 0.35, sharedWallMat, 9.0, 1.6, -5.85));
-    unlockedGroup.add(this.box(6.8, 0.14, 0.42, sharedTrimMat, 9.0, 3.25, -5.85));
-    unlockedGroup.add(this.box(6.4, 0.09, 0.08, backNeon2Mat, 9.0, 2.95, -5.64));
-
-    this.addWallPoster(unlockedGroup, 8.4, 1.9, -5.65, 0, 0xfacc15, 0x9333ea);
-    this.addPlant(unlockedGroup, 11.6, -4.8);
-    this.addPlant(unlockedGroup, 11.6, 4.9);
-
-    scene.add(lockedGroup);
-    scene.add(unlockedGroup);
-    return { lockedGroup, unlockedGroup, neonMats, themeMats: { z2A, z2B } };
   },
 
   addWallPoster(parent, x, y, z, rotY, borderHex, artHex) {

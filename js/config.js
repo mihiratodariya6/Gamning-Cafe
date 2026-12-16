@@ -1,10 +1,10 @@
 const GAME_CONFIG = {
   SAVE_KEY: "neon_gaming_cafe_3d_v4",
   LEGACY_SAVE_KEY: "neon_gaming_cafe_3d_v3",
-  MAX_QUEUE: 5,
+  MAX_QUEUE: 6,
   PATIENCE_SECONDS: 20,
 
-  VIP_SPAWN_POS: { x: 11.5, z: 7.2 },
+  VIP_SPAWN_POS: { x: 12.5, z: 7.2 },
   VIP_WAIT_POS: { x: 4.9, z: 7.2 },
   VIP_SPAWN_INTERVAL: 30,
   VIP_WAIT_SECONDS: 22,
@@ -15,20 +15,20 @@ const GAME_CONFIG = {
 
   QUEUE_SPOTS: [
     { x: -1.4, z: 4.85 },
-    { x: -0.25, z: 4.85 },
-    { x: 0.9, z: 4.85 },
-    { x: 2.05, z: 4.85 },
-    { x: 3.2, z: 4.85 }
+    { x: -0.35, z: 4.85 },
+    { x: 0.7, z: 4.85 },
+    { x: 1.75, z: 4.85 },
+    { x: 2.8, z: 4.85 },
+    { x: 3.8, z: 4.85 }
   ],
 
-  // STEP 4: Multi-Cafe World Map Locations & 3D Themes
   CAFES: [
     {
       id: "street",
       name: "Street Cyber Cafe",
       shortName: "STREET CYBER CAFE",
       icon: "🌃",
-      desc: "Classic neighborhood gaming cafe with neon vibes.",
+      desc: "Expandable 4-Zone street gaming empire (20 Setups).",
       unlockCost: 0,
       incomeMult: 1,
       costMult: 1,
@@ -54,7 +54,7 @@ const GAME_CONFIG = {
       name: "Cyber Mall Neon Hub",
       shortName: "MALL NEON HUB",
       icon: "🛍️",
-      desc: "Luxury purple & teal mall hub with 3x cash earnings!",
+      desc: "Luxury purple & teal 4-Zone mall hub (3x Cash, 20 Setups)!",
       unlockCost: 45000,
       incomeMult: 3,
       costMult: 2.5,
@@ -80,7 +80,7 @@ const GAME_CONFIG = {
       name: "Grand Esports Arena",
       shortName: "ESPORTS ARENA",
       icon: "🏆",
-      desc: "Championship black-and-gold stadium with 8x cash!",
+      desc: "Championship gold & black 4-Zone mega arena (8x Cash, 20 Setups)!",
       unlockCost: 250000,
       incomeMult: 8,
       costMult: 6,
@@ -136,17 +136,39 @@ const GAME_CONFIG = {
     { id: 9, title: "Hire Cafe Technician", type: "staffLevel", staffId: "technician", target: 1, reward: 1200 },
     { id: 10, title: "Upgrade 12 Total Parts", type: "partsUpgraded", target: 12, reward: 1800 },
     { id: 11, title: "Unlock PS5 Lounge", type: "stationUnlocked", stationId: 4, target: 1, reward: 3500 },
-    { id: 12, title: "Expand Pro Wing (Zone 2)", type: "zone2", target: 1, reward: 8500 }
+    { id: 12, title: "Expand Pro Wing (Zone 2)", type: "zone2", target: 1, reward: 8500 },
+    { id: 13, title: "Expand Tournament Hall (Zone 3)", type: "zone3", target: 1, reward: 18000 },
+    { id: 14, title: "Expand VIP Stadium (Zone 4)", type: "zone4", target: 1, reward: 35000 }
   ],
 
+  // 3 Major Land Expansions -> 4 Huge Connected Zones!
   EXPANSIONS: {
     zone2: {
       id: "zone2",
-      name: "Pro Streaming & Esports Wing",
-      desc: "Doubles cafe floor size + unlocks 4 Pro Setups",
+      name: "Zone 2: Pro Streaming Wing",
+      shortLabel: "ZONE 2 WING",
+      desc: "Expands cafe right + unlocks 4 Pro Setups",
       baseCost: 18000,
-      x: 8.65,
+      x: 8.85,
       z: 0
+    },
+    zone3: {
+      id: "zone3",
+      name: "Zone 3: Mega Tournament Hall",
+      shortLabel: "ZONE 3 HALL",
+      desc: "Opens back wall + unlocks 6 huge Gaming Setups!",
+      baseCost: 48000,
+      x: 0.0,
+      z: -9.6
+    },
+    zone4: {
+      id: "zone4",
+      name: "Zone 4: VIP Esports Stadium",
+      shortLabel: "ZONE 4 STADIUM",
+      desc: "Opens back-right luxury hall + 4 Ultra Pro Setups!",
+      baseCost: 120000,
+      x: 8.85,
+      z: -9.6
     }
   },
 
@@ -204,7 +226,9 @@ const GAME_CONFIG = {
     ]
   },
 
+  // 20 TOTAL SETUPS ACROSS 4 MASSIVE ZONES PER CAFE!
   STATIONS: [
+    // --- ZONE 1 (Main Hall: 6 Setups) ---
     {
       id: 0, zone: 1, name: "Normal PC #1", type: "pc",
       x: -2.4, z: -4.2, seatX: -2.4, seatZ: -3.05, rotY: 0, sitRotY: Math.PI,
@@ -226,15 +250,17 @@ const GAME_CONFIG = {
       unlockCost: 1800, basePartCost: 450, baseIncome: 260, basePlayTime: 45.0, minPlayTime: 16.0, color: 0xa855f7
     },
     {
-      id: 4, zone: 1, name: "PS5 Lounge", type: "ps5",
+      id: 4, zone: 1, name: "PS5 Lounge #1", type: "ps5",
       x: -3.9, z: 1.55, seatX: -2.5, seatZ: 1.55, rotY: Math.PI / 2, sitRotY: -Math.PI / 2,
       unlockCost: 4500, basePartCost: 950, baseIncome: 480, basePlayTime: 50.0, minPlayTime: 18.0, color: 0x00e5ff
     },
     {
-      id: 5, zone: 1, name: "VR Pro Booth", type: "vr",
+      id: 5, zone: 1, name: "VR Pro Booth #1", type: "vr",
       x: 2.7, z: -0.2, seatX: 2.7, seatZ: -0.2, rotY: 0, sitRotY: 0,
       unlockCost: 10000, basePartCost: 1900, baseIncome: 900, basePlayTime: 55.0, minPlayTime: 18.0, color: 0xff2e97
     },
+
+    // --- ZONE 2 (Pro Streaming Wing - Right: 4 Setups) ---
     {
       id: 6, zone: 2, name: "Streamer Rig #1", type: "streamer",
       x: 6.9, z: -4.2, seatX: 6.9, seatZ: -3.05, rotY: 0, sitRotY: Math.PI,
@@ -246,14 +272,68 @@ const GAME_CONFIG = {
       unlockCost: 42000, basePartCost: 6800, baseIncome: 2400, basePlayTime: 60.0, minPlayTime: 20.0, color: 0x00f0ff
     },
     {
-      id: 8, zone: 2, name: "Racing Sim Cockpit", type: "racing",
+      id: 8, zone: 2, name: "Racing Sim #1", type: "racing",
       x: 7.3, z: 0.6, seatX: 7.3, seatZ: 0.85, rotY: 0, sitRotY: Math.PI,
       unlockCost: 80000, basePartCost: 12500, baseIncome: 4200, basePlayTime: 65.0, minPlayTime: 22.0, color: 0xff4757
     },
     {
-      id: 9, zone: 2, name: "Esports Pro Pod", type: "esports",
+      id: 9, zone: 2, name: "Esports Pro Pod #1", type: "esports",
       x: 10.3, z: 1.5, seatX: 10.3, seatZ: 2.65, rotY: 0, sitRotY: Math.PI,
       unlockCost: 150000, basePartCost: 24000, baseIncome: 7500, basePlayTime: 70.0, minPlayTime: 22.0, color: 0xfacc15
+    },
+
+    // --- ZONE 3 (Mega Tournament Hall - Back-Left: 6 Setups) ---
+    {
+      id: 10, zone: 3, name: "RGB Rig #3", type: "rgb",
+      x: -2.8, z: -11.9, seatX: -2.8, seatZ: -10.75, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 55000, basePartCost: 9000, baseIncome: 3100, basePlayTime: 55.0, minPlayTime: 18.0, color: 0x38bdf8
+    },
+    {
+      id: 11, zone: 3, name: "Streamer Rig #3", type: "streamer",
+      x: 0.3, z: -11.9, seatX: 0.3, seatZ: -10.75, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 95000, basePartCost: 15000, baseIncome: 4800, basePlayTime: 58.0, minPlayTime: 19.0, color: 0xff2e97
+    },
+    {
+      id: 12, zone: 3, name: "Esports Pro Pod #2", type: "esports",
+      x: 3.4, z: -11.9, seatX: 3.4, seatZ: -10.75, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 165000, basePartCost: 26000, baseIncome: 8200, basePlayTime: 62.0, minPlayTime: 20.0, color: 0xfacc15
+    },
+    {
+      id: 13, zone: 3, name: "PS5 Lounge #2", type: "ps5",
+      x: -3.9, z: -8.2, seatX: -2.5, seatZ: -8.2, rotY: Math.PI / 2, sitRotY: -Math.PI / 2,
+      unlockCost: 75000, basePartCost: 12000, baseIncome: 3900, basePlayTime: 56.0, minPlayTime: 18.0, color: 0x00e5ff
+    },
+    {
+      id: 14, zone: 3, name: "Racing Sim #2", type: "racing",
+      x: 0.2, z: -8.2, seatX: 0.2, seatZ: -7.95, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 125000, basePartCost: 20000, baseIncome: 6200, basePlayTime: 62.0, minPlayTime: 20.0, color: 0xff4757
+    },
+    {
+      id: 15, zone: 3, name: "VR Pro Booth #2", type: "vr",
+      x: 3.2, z: -8.2, seatX: 3.2, seatZ: -8.2, rotY: 0, sitRotY: 0,
+      unlockCost: 190000, basePartCost: 30000, baseIncome: 9500, basePlayTime: 65.0, minPlayTime: 21.0, color: 0xc084fc
+    },
+
+    // --- ZONE 4 (VIP Esports Stadium - Back-Right: 4 Ultra Setups) ---
+    {
+      id: 16, zone: 4, name: "Streamer Rig #4", type: "streamer",
+      x: 6.9, z: -11.9, seatX: 6.9, seatZ: -10.75, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 240000, basePartCost: 38000, baseIncome: 12000, basePlayTime: 64.0, minPlayTime: 20.0, color: 0x00f0ff
+    },
+    {
+      id: 17, zone: 4, name: "Esports Pro Pod #3", type: "esports",
+      x: 10.1, z: -11.9, seatX: 10.1, seatZ: -10.75, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 340000, basePartCost: 52000, baseIncome: 16500, basePlayTime: 68.0, minPlayTime: 21.0, color: 0xfacc15
+    },
+    {
+      id: 18, zone: 4, name: "Racing Sim #3", type: "racing",
+      x: 6.9, z: -8.2, seatX: 6.9, seatZ: -7.95, rotY: 0, sitRotY: Math.PI,
+      unlockCost: 460000, basePartCost: 70000, baseIncome: 22000, basePlayTime: 70.0, minPlayTime: 22.0, color: 0xff4757
+    },
+    {
+      id: 19, zone: 4, name: "VR Arena Pro #3", type: "vr",
+      x: 10.1, z: -8.1, seatX: 10.1, seatZ: -8.1, rotY: 0, sitRotY: 0,
+      unlockCost: 620000, basePartCost: 95000, baseIncome: 30000, basePlayTime: 72.0, minPlayTime: 22.0, color: 0xff2e97
     }
   ],
 
@@ -263,14 +343,14 @@ const GAME_CONFIG = {
       name: "Auto Cashier",
       desc: "Checks in gamers automatically before counter timer ends",
       baseCost: 350,
-      maxLevel: 6
+      maxLevel: 8
     },
     {
       id: "technician",
       name: "Cafe Technician",
-      desc: "Automatically cools overheated setups across all zones",
+      desc: "Automatically cools overheated setups across all 4 zones",
       baseCost: 750,
-      maxLevel: 6
+      maxLevel: 8
     }
   ],
 
@@ -287,14 +367,14 @@ const GAME_CONFIG = {
       name: "Fiber Wi-Fi Router",
       desc: "Gamers arrive faster + installs router on wall",
       baseCost: 260,
-      maxLevel: 8
+      maxLevel: 10
     },
     {
       id: "ac",
       name: "Split AC Cooling",
       desc: "+10% earnings per session + installs AC on wall",
       baseCost: 480,
-      maxLevel: 10
+      maxLevel: 12
     },
     {
       id: "snacks",
