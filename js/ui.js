@@ -1,7 +1,6 @@
 const UI = {
   activeTab: null,
   cashEl: null,
-  levelEl: null,
   drawerEl: null,
   titleEl: null,
   listEl: null,
@@ -17,7 +16,6 @@ const UI = {
 
   init() {
     this.cashEl = document.getElementById("cash-display");
-    this.levelEl = document.getElementById("level-display");
     this.drawerEl = document.getElementById("shop-drawer");
     this.titleEl = document.getElementById("drawer-title");
     this.listEl = document.getElementById("shop-list");
@@ -46,7 +44,6 @@ const UI = {
 
     document.getElementById("close-drawer").addEventListener("click", () => this.closeDrawer());
 
-    // VIP Ad Modal Buttons (Ready for real AdMob hook in final step)
     document.getElementById("vip-claim-btn").addEventListener("click", () => {
       Entities.claimOutsideVipBonus();
       this.closeVipModal();
@@ -96,7 +93,6 @@ const UI = {
 
   renderAll() {
     this.updateCash();
-    this.levelEl.textContent = `LVL ${GameState.getCafeLevel()}`;
     if (this.activeTab) this.renderShop();
   },
 
@@ -112,10 +108,11 @@ const UI = {
     const canStation = GAME_CONFIG.STATIONS.some((cfg) => {
       if (!GameState.isStationZoneUnlocked(cfg.id)) return false;
       const st = GameState.data.stations[cfg.id];
-      return (
-        cash >=
-        (st.unlocked ? GameState.getStationUpgradeCost(cfg.id) : GameState.getStationUnlockCost(cfg.id))
-      );
+      if (!st.unlocked) return cash >= GameState.getStationUnlockCost(cfg.id);
+      const canInc = cash >= GameState.getStationUpgradeCost(cfg.id);
+      const canSpd =
+        st.speedLevel < cfg.speedMaxLevel && cash >= GameState.getStationSpeedCost(cfg.id);
+      return canInc || canSpd;
     });
 
     const canStaff = GAME_CONFIG.STAFF.some((cfg) => {
@@ -177,9 +174,10 @@ const UI = {
         if (!st.unlocked) {
           const unlockCost = GameState.getStationUnlockCost(cfg.id);
           const previewIncome = GameState.getStationIncome(cfg.id);
+          const previewTime = GameState.getStationPlayTime(cfg.id);
           this.appendCard(
             cfg.name,
-            `Earns $${GameState.formatCash(previewIncome)}/session`,
+            `💵 $${GameState.formatCash(previewIncome)}/game • ⏱️ ${previewTime}s`,
             `Unlock $${GameState.formatCash(unlockCost)}`,
             unlockCost,
             "unlock-btn",
@@ -196,25 +194,7 @@ const UI = {
             }
           );
         } else {
-          const upgCost = GameState.getStationUpgradeCost(cfg.id);
-          const income = GameState.getStationIncome(cfg.id);
-          this.appendCard(
-            `${cfg.name} (Lv.${st.level})`,
-            `Earns $${GameState.formatCash(income)}/session`,
-            `Up $${GameState.formatCash(upgCost)}`,
-            upgCost,
-            "",
-            () => {
-              if (GameState.spendCash(upgCost)) {
-                st.level += 1;
-                SoundFX.playUnlock();
-                Renderer.triggerPop(cfg.id);
-                Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 12);
-                Entities.addFloatingText(cfg.x, cfg.z, `LEVEL ${st.level}!`, "#38bdf8");
-                this.renderAll();
-              }
-            }
-          );
+          this.appendDualStationCard(cfg, st);
         }
       });
     } else if (this.activeTab === "staff") {
@@ -239,7 +219,6 @@ const UI = {
         );
       });
     } else if (this.activeTab === "cafe") {
-      // Top Highlight Card: Live Area Expansion (Zone 2)
       const exp = GAME_CONFIG.EXPANSIONS.zone2;
       const expUnlocked = GameState.data.expansions.zone2;
       const expCost = GameState.getExpansionCost("zone2");
@@ -274,6 +253,72 @@ const UI = {
         );
       });
     }
+  },
+
+  appendDualStationCard(cfg, st) {
+    const card = document.createElement("div");
+    card.className = "shop-card dual-card";
+
+    const income = GameState.getStationIncome(cfg.id);
+    const playTime = GameState.getStationPlayTime(cfg.id);
+    const incCost = GameState.getStationUpgradeCost(cfg.id);
+    const spdMax = st.speedLevel >= cfg.speedMaxLevel;
+    const spdCost = GameState.getStationSpeedCost(cfg.id);
+
+    const info = document.createElement("div");
+    info.className = "card-info";
+    info.innerHTML = `
+      <div class="card-title">${cfg.name}</div>
+      <div class="card-sub">💵 $${GameState.formatCash(income)}/game (Lv.${st.level}) • ⏱️ ${playTime}s (Lv.${st.speedLevel}/${cfg.speedMaxLevel})</div>
+    `;
+
+    const actions = document.createElement("div");
+    actions.className = "dual-actions";
+
+    // Button 1: Income Upgrade
+    const incBtn = document.createElement("button");
+    incBtn.className = "buy-btn";
+    incBtn.textContent = `💵 Income $${GameState.formatCash(incCost)}`;
+    incBtn.dataset.cost = incCost;
+    incBtn.disabled = GameState.data.cash < incCost;
+    incBtn.addEventListener("click", () => {
+      if (GameState.spendCash(incCost)) {
+        st.level += 1;
+        SoundFX.playUnlock();
+        Renderer.triggerPop(cfg.id);
+        Renderer.spawnBurst(cfg.x, cfg.z, "confetti", 10);
+        Entities.addFloatingText(cfg.x, cfg.z, `💵 INCOME UP!`, "#22ff88");
+        this.renderAll();
+      }
+    });
+
+    // Button 2: Play Speed / Timing Upgrade
+    const spdBtn = document.createElement("button");
+    spdBtn.className = "buy-btn speed-btn";
+    if (spdMax) {
+      spdBtn.textContent = "⚡ MAX SPEED";
+      spdBtn.disabled = true;
+    } else {
+      spdBtn.textContent = `⚡ Faster $${GameState.formatCash(spdCost)}`;
+      spdBtn.dataset.cost = spdCost;
+      spdBtn.disabled = GameState.data.cash < spdCost;
+      spdBtn.addEventListener("click", () => {
+        if (GameState.spendCash(spdCost)) {
+          st.speedLevel += 1;
+          SoundFX.playCool();
+          Renderer.triggerPop(cfg.id);
+          Renderer.spawnBurst(cfg.x, cfg.z, 0xa855f7, 10);
+          Entities.addFloatingText(cfg.x, cfg.z, `⚡ ${GameState.getStationPlayTime(cfg.id)}s!`, "#c084fc");
+          this.renderAll();
+        }
+      });
+    }
+
+    actions.appendChild(incBtn);
+    actions.appendChild(spdBtn);
+    card.appendChild(info);
+    card.appendChild(actions);
+    this.listEl.appendChild(card);
   },
 
   appendCard(title, sub, btnText, cost, btnClass, onClick, highlight = false) {

@@ -7,9 +7,8 @@ const Entities = {
   spawnTimer: 0.4,
   cashierTimer: 0,
 
-  // Outside VIP Sponsor (stands outside cafe, NEVER enters queue)
   outsideVip: null,
-  vipSpawnTimer: 12,
+  vipSpawnTimer: 15,
   vipModalOpen: false,
 
   technician: {
@@ -31,7 +30,7 @@ const Entities = {
     this.spawnTimer = 0.4;
     this.cashierTimer = 0;
     this.outsideVip = null;
-    this.vipSpawnTimer = 12;
+    this.vipSpawnTimer = 15;
     this.vipModalOpen = false;
     this.technician = {
       x: 0.6,
@@ -72,7 +71,6 @@ const Entities = {
         !this.occupiedStations[st.id]
     );
     if (free.length === 0) return null;
-    // Spread gamers across both Zone 1 & Zone 2 setups
     return free[Math.floor(Math.random() * free.length)];
   },
 
@@ -100,7 +98,7 @@ const Entities = {
       patienceActive: false,
       stationId: null,
       playProgress: 0,
-      playDuration: 4.5
+      playDuration: 15
     });
   },
 
@@ -126,8 +124,8 @@ const Entities = {
     GameState.save();
 
     SoundFX.playVipCoin();
-    Renderer.spawnCoins(this.outsideVip.x, this.outsideVip.z, 16);
-    Renderer.spawnBurst(this.outsideVip.x, this.outsideVip.z, "confetti", 22);
+    Renderer.spawnCoins(this.outsideVip.x, this.outsideVip.z, 14);
+    Renderer.spawnBurst(this.outsideVip.x, this.outsideVip.z, "confetti", 20);
     this.addFloatingText(
       this.outsideVip.x,
       this.outsideVip.z,
@@ -187,7 +185,8 @@ const Entities = {
     front.queueIndex = -1;
     front.patienceActive = false;
     front.playProgress = 0;
-    front.playDuration = cfg.playTime;
+    // Uses this setup's upgradeable play duration (slow at start -> fast after upgrades)
+    front.playDuration = GameState.getStationPlayTime(freeStation.id);
     front.tx = cfg.seatX;
     front.tz = cfg.seatZ;
 
@@ -215,11 +214,12 @@ const Entities = {
     const cust = this.customers.find((c) => c.id === custId && c.state === "playing");
     if (!cust) return false;
 
-    cust.playProgress += cust.playDuration * 0.18;
+    // Modest manual tap boost so Speed Upgrades stay valuable
+    cust.playProgress += cust.playDuration * 0.10;
     const cfg = GAME_CONFIG.STATIONS[stationId];
     SoundFX.playBoost();
     Renderer.spawnBurst(cfg.x, cfg.z, 0xff4d94, 5);
-    this.addFloatingText(cfg.x, cfg.z, "⚡ BOOST!", "#ff4d94");
+    this.addFloatingText(cfg.x, cfg.z, "⚡ FASTER!", "#ff4d94");
     return true;
   },
 
@@ -244,15 +244,15 @@ const Entities = {
   update(dt) {
     // 1. Spawn regular gamers
     const wifiLvl = GameState.data.cafe.wifi;
-    const zoneBonus = GameState.data.expansions.zone2 ? 0.55 : 0;
-    const spawnInterval = Math.max(0.85, 3.2 - wifiLvl * 0.3 - zoneBonus);
+    const zoneBonus = GameState.data.expansions.zone2 ? 0.5 : 0;
+    const spawnInterval = Math.max(0.95, 3.4 - wifiLvl * 0.28 - zoneBonus);
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnCustomer();
       this.spawnTimer = spawnInterval;
     }
 
-    // 2. Outside VIP Sponsor Logic (stands outside, NEVER joins queue)
+    // 2. Outside VIP Sponsor Logic
     this.updateOutsideVip(dt);
 
     // 3. Auto Cashier
@@ -262,7 +262,7 @@ const Entities = {
         (c) => c.state === "waiting_counter" && c.queueIndex === 0
       );
       if (front && this.findFreeCleanStation()) {
-        const checkTime = Math.max(0.28, 1.5 - (cashierLvl - 1) * 0.24);
+        const checkTime = Math.max(0.3, 1.6 - (cashierLvl - 1) * 0.25);
         this.cashierTimer += dt;
         if (this.cashierTimer >= checkTime) {
           this.cashierTimer = 0;
@@ -289,7 +289,6 @@ const Entities = {
           c.state = "waiting_counter";
           c.rotY = Math.PI;
           if (c.queueIndex === 0) {
-            // Fresh 15-second patience timer starts ONLY at cash counter
             c.patience = GAME_CONFIG.PATIENCE_SECONDS;
             c.patienceActive = true;
           }
@@ -299,7 +298,6 @@ const Entities = {
           c.patienceActive = true;
           c.patience -= dt;
           if (c.patience <= 0) {
-            // 15s expired — customer leaves cafe angry!
             SoundFX.playError();
             this.addFloatingText(c.x, c.z, "😡 TOO SLOW!", "#ff4757");
             c.state = "leaving";
@@ -361,7 +359,7 @@ const Entities = {
       const arrived = this.moveTowards(vip, vip.tx, vip.tz, 2.8, dt);
       if (arrived) {
         vip.state = "waiting_outside";
-        vip.rotY = Math.PI; // face the cafe entrance
+        vip.rotY = Math.PI;
       }
     } else if (vip.state === "waiting_outside") {
       vip.walkPhase += dt * 5;
@@ -395,9 +393,9 @@ const Entities = {
     let snackTip = false;
 
     if (snacksLvl > 0) {
-      const chance = Math.min(0.75, 0.15 + snacksLvl * 0.12);
+      const chance = Math.min(0.65, 0.12 + snacksLvl * 0.09);
       if (Math.random() < chance) {
-        payout = Math.round(payout * 1.5);
+        payout = Math.round(payout * 1.4);
         snackTip = true;
       }
     }

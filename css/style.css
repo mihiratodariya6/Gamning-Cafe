@@ -600,3 +600,63 @@ html, body {
   cursor: pointer;
   padding: 4px 10px;
 }
+
+.cafe-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22ff88;
+  box-shadow: 0 0 8px #22ff88;
+}
+
+/* Playing Timer Pill + Progress Bar */
+.play-wrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.play-time-text {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.82);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.play-wrap .world-progress {
+  position: static;
+  transform: none;
+}
+
+/* Dual Upgrade Card (Income + Play Speed) */
+.shop-card.dual-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+
+.dual-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.dual-actions .buy-btn {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 8px;
+  font-size: 11.5px;
+}
+
+.buy-btn.speed-btn {
+  background: linear-gradient(180deg, #a855f7, #7e22ce);
+  box-shadow: 0 4px 0 #581c87;
+}

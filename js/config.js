@@ -5,10 +5,10 @@ const GAME_CONFIG = {
   // 15-second rule: starts ONLY when customer reaches front of cash counter
   PATIENCE_SECONDS: 15,
 
-  // Outside VIP Sponsor config (stands outside cafe, never joins queue)
+  // Outside VIP Sponsor config
   VIP_SPAWN_POS: { x: 11.5, z: 7.2 },
   VIP_WAIT_POS: { x: 4.9, z: 7.2 },
-  VIP_SPAWN_INTERVAL: 24,
+  VIP_SPAWN_INTERVAL: 28,
   VIP_WAIT_SECONDS: 22,
 
   // Room World Coordinates
@@ -29,12 +29,13 @@ const GAME_CONFIG = {
       id: "zone2",
       name: "Pro Streaming & Esports Wing",
       desc: "Doubles cafe floor size + unlocks 4 Pro Setups",
-      baseCost: 1800,
+      baseCost: 12000,
       x: 8.65,
       z: 0
     }
   },
 
+  // Slow starting play times — upgrade Speed on each setup to make sessions faster!
   STATIONS: [
     // --- ZONE 1 (Main Cafe) ---
     {
@@ -49,9 +50,12 @@ const GAME_CONFIG = {
       rotY: 0,
       sitRotY: Math.PI,
       unlockCost: 0,
-      baseUpgradeCost: 45,
-      baseIncome: 18,
-      playTime: 4.5,
+      baseUpgradeCost: 50,
+      baseSpeedCost: 60,
+      baseIncome: 15,
+      basePlayTime: 15.0,
+      minPlayTime: 4.0,
+      speedMaxLevel: 10,
       color: 0x38bdf8
     },
     {
@@ -65,10 +69,13 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 90,
-      baseUpgradeCost: 70,
-      baseIncome: 26,
-      playTime: 4.5,
+      unlockCost: 130,
+      baseUpgradeCost: 90,
+      baseSpeedCost: 105,
+      baseIncome: 24,
+      basePlayTime: 16.0,
+      minPlayTime: 4.2,
+      speedMaxLevel: 10,
       color: 0x38bdf8
     },
     {
@@ -82,10 +89,13 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 260,
-      baseUpgradeCost: 135,
-      baseIncome: 55,
-      playTime: 5.0,
+      unlockCost: 480,
+      baseUpgradeCost: 220,
+      baseSpeedCost: 250,
+      baseIncome: 52,
+      basePlayTime: 18.0,
+      minPlayTime: 4.5,
+      speedMaxLevel: 10,
       color: 0xc084fc
     },
     {
@@ -99,10 +109,13 @@ const GAME_CONFIG = {
       seatZ: -1.1,
       rotY: Math.PI / 2,
       sitRotY: -Math.PI / 2,
-      unlockCost: 580,
-      baseUpgradeCost: 240,
+      unlockCost: 1200,
+      baseUpgradeCost: 450,
+      baseSpeedCost: 500,
       baseIncome: 88,
-      playTime: 5.0,
+      basePlayTime: 18.5,
+      minPlayTime: 4.5,
+      speedMaxLevel: 10,
       color: 0xa855f7
     },
     {
@@ -116,10 +129,13 @@ const GAME_CONFIG = {
       seatZ: 1.55,
       rotY: Math.PI / 2,
       sitRotY: -Math.PI / 2,
-      unlockCost: 1350,
-      baseUpgradeCost: 500,
+      unlockCost: 3000,
+      baseUpgradeCost: 950,
+      baseSpeedCost: 1050,
       baseIncome: 175,
-      playTime: 5.5,
+      basePlayTime: 20.0,
+      minPlayTime: 5.0,
+      speedMaxLevel: 10,
       color: 0x00e5ff
     },
     {
@@ -133,10 +149,13 @@ const GAME_CONFIG = {
       seatZ: -0.2,
       rotY: 0,
       sitRotY: 0,
-      unlockCost: 3000,
-      baseUpgradeCost: 900,
-      baseIncome: 360,
-      playTime: 6.0,
+      unlockCost: 6800,
+      baseUpgradeCost: 1900,
+      baseSpeedCost: 2100,
+      baseIncome: 340,
+      basePlayTime: 22.0,
+      minPlayTime: 5.5,
+      speedMaxLevel: 10,
       color: 0xff2e97
     },
 
@@ -152,10 +171,13 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 2800,
-      baseUpgradeCost: 950,
-      baseIncome: 460,
-      playTime: 5.5,
+      unlockCost: 15000,
+      baseUpgradeCost: 3800,
+      baseSpeedCost: 4200,
+      baseIncome: 620,
+      basePlayTime: 22.0,
+      minPlayTime: 5.5,
+      speedMaxLevel: 10,
       color: 0xff2e97
     },
     {
@@ -169,10 +191,13 @@ const GAME_CONFIG = {
       seatZ: -3.05,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 4800,
-      baseUpgradeCost: 1650,
-      baseIncome: 750,
-      playTime: 5.5,
+      unlockCost: 28000,
+      baseUpgradeCost: 6800,
+      baseSpeedCost: 7500,
+      baseIncome: 1050,
+      basePlayTime: 23.0,
+      minPlayTime: 5.5,
+      speedMaxLevel: 10,
       color: 0x00f0ff
     },
     {
@@ -186,10 +211,13 @@ const GAME_CONFIG = {
       seatZ: 0.85,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 8500,
-      baseUpgradeCost: 2900,
-      baseIncome: 1300,
-      playTime: 6.0,
+      unlockCost: 55000,
+      baseUpgradeCost: 12500,
+      baseSpeedCost: 13500,
+      baseIncome: 1850,
+      basePlayTime: 24.0,
+      minPlayTime: 6.0,
+      speedMaxLevel: 10,
       color: 0xff4757
     },
     {
@@ -203,10 +231,13 @@ const GAME_CONFIG = {
       seatZ: 2.65,
       rotY: 0,
       sitRotY: Math.PI,
-      unlockCost: 15000,
-      baseUpgradeCost: 5200,
-      baseIncome: 2400,
-      playTime: 6.5,
+      unlockCost: 110000,
+      baseUpgradeCost: 24000,
+      baseSpeedCost: 26000,
+      baseIncome: 3500,
+      basePlayTime: 26.0,
+      minPlayTime: 6.5,
+      speedMaxLevel: 10,
       color: 0xfacc15
     }
   ],
@@ -216,14 +247,14 @@ const GAME_CONFIG = {
       id: "cashier",
       name: "Auto Cashier",
       desc: "Checks in gamers fast before 15s timer runs out",
-      baseCost: 160,
+      baseCost: 250,
       maxLevel: 6
     },
     {
       id: "technician",
       name: "Cafe Technician",
       desc: "Automatically cools overheated setups across all zones",
-      baseCost: 320,
+      baseCost: 550,
       maxLevel: 6
     }
   ],
@@ -233,21 +264,21 @@ const GAME_CONFIG = {
       id: "wifi",
       name: "Fiber Wi-Fi Router",
       desc: "Gamers arrive faster + installs router on wall",
-      baseCost: 110,
+      baseCost: 180,
       maxLevel: 8
     },
     {
       id: "ac",
       name: "Split AC Cooling",
-      desc: "+20% earnings per session + installs AC on wall",
-      baseCost: 200,
+      desc: "+10% earnings per session + installs AC on wall",
+      baseCost: 350,
       maxLevel: 10
     },
     {
       id: "snacks",
       name: "Energy Drinks Machine",
-      desc: "Chance for +50% bonus tip + adds vending machine",
-      baseCost: 420,
+      desc: "Chance for +40% bonus tip + adds vending machine",
+      baseCost: 750,
       maxLevel: 6
     }
   ]

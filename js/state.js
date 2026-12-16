@@ -11,6 +11,7 @@ const GameState = {
         id: cfg.id,
         unlocked: i === 0,
         level: 1,
+        speedLevel: 1,
         sessionsSinceClean: 0,
         needsClean: false
       })),
@@ -42,7 +43,7 @@ const GameState = {
         expansions: { ...def.expansions, ...(parsed.expansions || {}) },
         stations: def.stations.map((st, idx) => {
           const saved = parsed.stations && parsed.stations[idx];
-          return saved ? { ...st, ...saved } : st;
+          return saved ? { ...st, ...saved, speedLevel: saved.speedLevel || 1 } : st;
         }),
         staff: { ...def.staff, ...(parsed.staff || {}) },
         cafe: { ...def.cafe, ...(parsed.cafe || {}) }
@@ -77,30 +78,21 @@ const GameState = {
     return true;
   },
 
-  // Dynamic Cafe Level based on setups, upgrades & area expansion
-  getCafeLevel() {
-    let pts = 0;
+  // Counts total upgrades purchased so upgrade prices rise steadily (NO earnings boost!)
+  getTotalUpgradesCount() {
+    let total = 0;
     this.data.stations.forEach((st) => {
       if (st.unlocked) {
-        pts += 2 + (st.level - 1);
+        total += (st.level - 1) + (st.speedLevel - 1);
       }
     });
-    pts -= 2; // starter PC #1 doesn't bump level 1
-    pts += (this.data.staff.cashier + this.data.staff.technician) * 2;
-    pts += (this.data.cafe.wifi + this.data.cafe.ac + this.data.cafe.snacks) * 2;
-    if (this.data.expansions.zone2) pts += 6;
-    return 1 + Math.floor(Math.max(0, pts) / 3);
+    total += this.data.staff.cashier + this.data.staff.technician;
+    total += this.data.cafe.wifi + this.data.cafe.ac + this.data.cafe.snacks;
+    return total;
   },
 
-  // As Cafe Level rises, prices & rates scale progressively
-  getLevelPriceMult() {
-    const lvl = this.getCafeLevel();
-    return 1 + (lvl - 1) * 0.14;
-  },
-
-  getLevelIncomeMult() {
-    const lvl = this.getCafeLevel();
-    return 1 + (lvl - 1) * 0.18;
+  getUpgradePriceFactor() {
+    return 1 + this.getTotalUpgradesCount() * 0.025;
   },
 
   isStationZoneUnlocked(stationId) {
@@ -112,46 +104,71 @@ const GameState = {
 
   getExpansionCost(expId) {
     const cfg = GAME_CONFIG.EXPANSIONS[expId];
-    return Math.round(cfg.baseCost * (1 + (this.getCafeLevel() - 1) * 0.08));
+    return Math.round(cfg.baseCost);
   },
 
   getStationUnlockCost(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
-    if (cfg.unlockCost === 0) return 0;
-    return Math.round(cfg.unlockCost * this.getLevelPriceMult());
+    return cfg.unlockCost;
   },
 
+  // Price rises steeply per upgrade + gently with total cafe upgrades
   getStationUpgradeCost(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
     const st = this.data.stations[stationId];
     return Math.floor(
-      cfg.baseUpgradeCost * Math.pow(1.55, st.level - 1) * this.getLevelPriceMult()
+      cfg.baseUpgradeCost * Math.pow(1.62, st.level - 1) * this.getUpgradePriceFactor()
     );
   },
 
+  getStationSpeedCost(stationId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    const st = this.data.stations[stationId];
+    return Math.floor(
+      cfg.baseSpeedCost * Math.pow(1.65, st.speedLevel - 1) * this.getUpgradePriceFactor()
+    );
+  },
+
+  // Play duration starts slow & decreases smoothly as you upgrade Speed
+  getStationPlayTime(stationId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    const st = this.data.stations[stationId];
+    const maxSteps = Math.max(1, cfg.speedMaxLevel - 1);
+    const progress = Math.min(1, (st.speedLevel - 1) / maxSteps);
+    const time = cfg.basePlayTime - (cfg.basePlayTime - cfg.minPlayTime) * progress;
+    return Number(time.toFixed(1));
+  },
+
+  // Earnings depend STRICTLY on this station's Income upgrade + AC upgrade (Zero level boost)
   getStationIncome(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
     const st = this.data.stations[stationId];
-    const levelMult = 1 + (st.level - 1) * 0.45;
-    const acMult = 1 + this.data.cafe.ac * 0.2;
-    return Math.round(cfg.baseIncome * levelMult * acMult * this.getLevelIncomeMult());
+    const levelMult = 1 + (st.level - 1) * 0.30;
+    const acMult = 1 + this.data.cafe.ac * 0.10;
+    return Math.round(cfg.baseIncome * levelMult * acMult);
   },
 
   getStaffCost(staffId) {
     const cfg = GAME_CONFIG.STAFF.find((s) => s.id === staffId);
     const lvl = this.data.staff[staffId];
-    return Math.floor(cfg.baseCost * Math.pow(1.85, lvl) * this.getLevelPriceMult());
+    return Math.floor(cfg.baseCost * Math.pow(1.9, lvl) * this.getUpgradePriceFactor());
   },
 
   getCafeUpgradeCost(upgId) {
     const cfg = GAME_CONFIG.CAFE_UPGRADES.find((u) => u.id === upgId);
     const lvl = this.data.cafe[upgId];
-    return Math.floor(cfg.baseCost * Math.pow(1.72, lvl) * this.getLevelPriceMult());
+    return Math.floor(cfg.baseCost * Math.pow(1.8, lvl) * this.getUpgradePriceFactor());
   },
 
+  // Balanced VIP reward: ~3.5x total income of currently unlocked setups
   getVipAdReward() {
-    const lvl = this.getCafeLevel();
-    return Math.round(140 * Math.pow(1.38, lvl - 1));
+    let activeIncomeSum = 0;
+    this.data.stations.forEach((st) => {
+      if (st.unlocked && this.isStationZoneUnlocked(st.id)) {
+        activeIncomeSum += this.getStationIncome(st.id);
+      }
+    });
+    return Math.max(85, Math.round(activeIncomeSum * 3.5));
   },
 
   formatCash(num) {
