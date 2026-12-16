@@ -2,10 +2,14 @@ const Entities = {
   customers: [],
   floatingTexts: [],
   occupiedStations: {},
+  snackBarOccupiedBy: null,
   nextId: 1,
   nextFloatId: 1,
   spawnTimer: 0.4,
   cashierTimer: 0,
+
+  // Esports Rush Mode (2x Cash + Disco Lights)
+  rushTimer: 0,
 
   outsideVip: null,
   vipSpawnTimer: 16,
@@ -27,6 +31,8 @@ const Entities = {
     this.customers = [];
     this.floatingTexts = [];
     this.occupiedStations = {};
+    this.snackBarOccupiedBy = null;
+    this.rushTimer = 0;
     this.spawnTimer = 0.4;
     this.cashierTimer = 0;
     this.outsideVip = null;
@@ -41,6 +47,23 @@ const Entities = {
       targetStationId: null,
       cleanTimer: 0
     };
+  },
+
+  isRushActive() {
+    return this.rushTimer > 0;
+  },
+
+  activateRush() {
+    if (this.rushTimer > 0 || GameState.data.hype < 100) return false;
+    GameState.data.hype = 0;
+    GameState.data.stats.rushesUsed += 1;
+    GameState.save();
+
+    this.rushTimer = GAME_CONFIG.RUSH.duration;
+    SoundFX.playRushStart();
+    Renderer.spawnBurst(0.5, 0, "confetti", 35);
+    this.addFloatingText(0.5, 0, "🔥 ESPORTS RUSH 2X CASH!", "#ff2e97");
+    return true;
   },
 
   addFloatingText(x, z, text, color = "#22ff88") {
@@ -99,7 +122,8 @@ const Entities = {
       patienceActive: false,
       stationId: null,
       playProgress: 0,
-      playDuration: 35
+      playDuration: 35,
+      snackProgress: 0
     });
   },
 
@@ -212,9 +236,7 @@ const Entities = {
     const dx = tx - obj.x;
     const dz = tz - obj.z;
     const dist = Math.hypot(dx, dz);
-    if (dist > 0.02) {
-      obj.rotY = Math.atan2(dx, dz);
-    }
+    if (dist > 0.02) obj.rotY = Math.atan2(dx, dz);
     if (dist <= speed * dt || dist < 0.05) {
       obj.x = tx;
       obj.z = tz;
@@ -227,20 +249,22 @@ const Entities = {
   },
 
   update(dt) {
-    // 1. Spawn regular gamers
+    if (this.rushTimer > 0) {
+      this.rushTimer = Math.max(0, this.rushTimer - dt);
+    }
+
     const wifiLvl = GameState.data.cafe.wifi;
     const zoneBonus = GameState.data.expansions.zone2 ? 0.6 : 0;
-    const spawnInterval = Math.max(1.2, 4.2 - wifiLvl * 0.35 - zoneBonus);
+    const rushFactor = this.isRushActive() ? 0.65 : 1.0;
+    const spawnInterval = Math.max(0.9, (4.2 - wifiLvl * 0.35 - zoneBonus) * rushFactor);
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnCustomer();
       this.spawnTimer = spawnInterval;
     }
 
-    // 2. Outside VIP Sponsor Logic
     this.updateOutsideVip(dt);
 
-    // 3. Auto Cashier
     const cashierLvl = GameState.data.staff.cashier;
     if (cashierLvl > 0) {
       const front = this.customers.find(
@@ -258,19 +282,14 @@ const Entities = {
       }
     }
 
-    // 4. Auto Technician
     const techLvl = GameState.data.staff.technician;
-    if (techLvl > 0) {
-      this.updateTechnician(dt, techLvl);
-    }
+    if (techLvl > 0) this.updateTechnician(dt, techLvl);
 
-    // 5. Update Customers + Upgradeable Counter Patience Rule
     for (let i = this.customers.length - 1; i >= 0; i--) {
       const c = this.customers[i];
 
       if (c.state === "walking_to_queue") {
-        const arrived = this.moveTowards(c, c.tx, c.tz, c.speed, dt);
-        if (arrived) {
+        if (this.moveTowards(c, c.tx, c.tz, c.speed, dt)) {
           c.state = "waiting_counter";
           c.rotY = Math.PI;
           if (c.queueIndex === 0) {
@@ -294,8 +313,7 @@ const Entities = {
           }
         }
       } else if (c.state === "walking_to_seat") {
-        const arrived = this.moveTowards(c, c.tx, c.tz, c.speed * 1.2, dt);
-        if (arrived) {
+        if (this.moveTowards(c, c.tx, c.tz, c.speed * 1.2, dt)) {
           const cfg = GAME_CONFIG.STATIONS[c.stationId];
           c.state = "playing";
           c.rotY = cfg.sitRotY;
@@ -303,31 +321,30 @@ const Entities = {
       } else if (c.state === "playing") {
         c.playProgress += dt;
         c.walkPhase += dt * 7;
-        if (c.playProgress >= c.playDuration) {
-          this.finishSession(c);
+        if (c.playProgress >= c.playDuration) this.finishSession(c);
+      } else if (c.state === "walking_to_snack") {
+        if (this.moveTowards(c, c.tx, c.tz, c.speed * 1.1, dt)) {
+          c.state = "buying_snack";
+          c.snackProgress = 0;
+          c.rotY = Math.PI / 2;
+        }
+      } else if (c.state === "buying_snack") {
+        c.snackProgress += dt;
+        if (c.snackProgress >= GAME_CONFIG.SNACK_BAR.serveTime) {
+          this.finishSnackOrder(c);
         }
       } else if (c.state === "leaving") {
-        const arrived = this.moveTowards(
-          c,
-          GAME_CONFIG.DOOR.x + 0.6,
-          GAME_CONFIG.DOOR.z + 1.4,
-          c.speed * 1.25,
-          dt
-        );
-        if (arrived) {
+        if (this.moveTowards(c, GAME_CONFIG.DOOR.x + 0.6, GAME_CONFIG.DOOR.z + 1.4, c.speed * 1.25, dt)) {
           this.customers.splice(i, 1);
         }
       }
     }
 
-    // 6. Update floating text
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
       ft.y += 1.35 * dt;
       ft.life -= dt;
-      if (ft.life <= 0) {
-        this.floatingTexts.splice(i, 1);
-      }
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
   },
 
@@ -343,8 +360,7 @@ const Entities = {
 
     const vip = this.outsideVip;
     if (vip.state === "walking_to_outside") {
-      const arrived = this.moveTowards(vip, vip.tx, vip.tz, 2.8, dt);
-      if (arrived) {
+      if (this.moveTowards(vip, vip.tx, vip.tz, 2.8, dt)) {
         vip.state = "waiting_outside";
         vip.rotY = Math.PI;
       }
@@ -352,19 +368,10 @@ const Entities = {
       vip.walkPhase += dt * 5;
       if (!this.vipModalOpen) {
         vip.waitTimer -= dt;
-        if (vip.waitTimer <= 0) {
-          vip.state = "leaving_outside";
-        }
+        if (vip.waitTimer <= 0) vip.state = "leaving_outside";
       }
     } else if (vip.state === "leaving_outside") {
-      const arrived = this.moveTowards(
-        vip,
-        GAME_CONFIG.VIP_SPAWN_POS.x + 2,
-        GAME_CONFIG.VIP_SPAWN_POS.z,
-        3.2,
-        dt
-      );
-      if (arrived) {
+      if (this.moveTowards(vip, GAME_CONFIG.VIP_SPAWN_POS.x + 2, GAME_CONFIG.VIP_SPAWN_POS.z, 3.2, dt)) {
         this.outsideVip = null;
       }
     }
@@ -387,23 +394,71 @@ const Entities = {
       }
     }
 
+    const rushOn = this.isRushActive();
+    if (rushOn) {
+      payout *= GAME_CONFIG.RUSH.multiplier;
+    } else {
+      GameState.addHype(GAME_CONFIG.RUSH.hypePerSession);
+    }
+
     GameState.addCash(payout);
+    GameState.data.stats.gamersServed += 1;
+
     SoundFX.playCoin();
-    Renderer.spawnCoins(cfg.x, cfg.z, snackTip ? 8 : 5);
+    Renderer.spawnCoins(cfg.x, cfg.z, rushOn ? 10 : snackTip ? 8 : 5);
     this.addFloatingText(
       cfg.x,
       cfg.z,
-      snackTip ? `+$${GameState.formatCash(payout)} TIP!` : `+$${GameState.formatCash(payout)}`,
-      snackTip ? "#ffd166" : "#22ff88"
+      rushOn
+        ? `🔥 +$${GameState.formatCash(payout)} (2X!)`
+        : snackTip
+        ? `+$${GameState.formatCash(payout)} TIP!`
+        : `+$${GameState.formatCash(payout)}`,
+      rushOn ? "#ff2e97" : snackTip ? "#ffd166" : "#22ff88"
     );
 
     st.sessionsSinceClean += 1;
-    if (st.sessionsSinceClean >= 3) {
-      st.needsClean = true;
-    }
+    if (st.sessionsSinceClean >= 3) st.needsClean = true;
 
     delete this.occupiedStations[stId];
     customer.stationId = null;
+
+    if (
+      GameState.data.snackBarLevel > 0 &&
+      this.snackBarOccupiedBy === null &&
+      Math.random() < 0.55
+    ) {
+      this.snackBarOccupiedBy = customer.id;
+      customer.state = "walking_to_snack";
+      customer.tx = GAME_CONFIG.SNACK_BAR.standX;
+      customer.tz = GAME_CONFIG.SNACK_BAR.standZ;
+    } else {
+      customer.state = "leaving";
+    }
+  },
+
+  finishSnackOrder(customer) {
+    const sb = GAME_CONFIG.SNACK_BAR;
+    let payout = GameState.getSnackBarIncome();
+    const rushOn = this.isRushActive();
+    if (rushOn) {
+      payout *= GAME_CONFIG.RUSH.multiplier;
+    } else {
+      GameState.addHype(GAME_CONFIG.RUSH.hypePerSnack);
+    }
+
+    GameState.addCash(payout);
+    GameState.data.stats.snacksServed += 1;
+    SoundFX.playCoin();
+    Renderer.spawnCoins(sb.x, sb.z, rushOn ? 8 : 4);
+    this.addFloatingText(
+      sb.x,
+      sb.z,
+      rushOn ? `☕ +$${GameState.formatCash(payout)} (2X!)` : `☕ +$${GameState.formatCash(payout)}`,
+      "#facc15"
+    );
+
+    this.snackBarOccupiedBy = null;
     customer.state = "leaving";
   },
 

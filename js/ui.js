@@ -14,6 +14,15 @@ const UI = {
   vipModalEl: null,
   vipRewardEl: null,
 
+  missionBarEl: null,
+  missionTitleEl: null,
+  missionProgEl: null,
+  missionRewardEl: null,
+  rushBtnEl: null,
+  rushFillEl: null,
+  rushLabelEl: null,
+  lastWidgetHash: "",
+
   TITLES: {
     stations: "🖥️ Gaming Setups",
     staff: "🧑‍💻 Hire Staff",
@@ -32,6 +41,15 @@ const UI = {
     this.stStatsEl = document.getElementById("st-sheet-stats");
     this.stPartsListEl = document.getElementById("st-parts-list");
 
+    this.missionBarEl = document.getElementById("mission-bar");
+    this.missionTitleEl = document.getElementById("mission-title");
+    this.missionProgEl = document.getElementById("mission-prog");
+    this.missionRewardEl = document.getElementById("mission-reward");
+
+    this.rushBtnEl = document.getElementById("rush-btn");
+    this.rushFillEl = document.getElementById("rush-fill");
+    this.rushLabelEl = document.getElementById("rush-label");
+
     this.soundBtn = document.getElementById("sound-btn");
     this.vipModalEl = document.getElementById("vip-modal");
     this.vipRewardEl = document.getElementById("vip-reward-amount");
@@ -41,6 +59,24 @@ const UI = {
       SoundFX.unlock();
       const muted = SoundFX.toggleMute();
       this.soundBtn.textContent = muted ? "🔇" : "🔊";
+    });
+
+    this.missionBarEl.addEventListener("click", () => {
+      SoundFX.unlock();
+      if (!GameState.isMissionReady()) return;
+      const claimed = GameState.claimCurrentMission();
+      if (claimed) {
+        SoundFX.playMissionClaim();
+        Renderer.spawnCoins(0, 0, 14);
+        Renderer.spawnBurst(0, 0, "confetti", 22);
+        Entities.addFloatingText(0, 0, `🎯 +$${GameState.formatCash(claimed.reward)}!`, "#22ff88");
+        this.renderAll();
+      }
+    });
+
+    this.rushBtnEl.addEventListener("click", () => {
+      SoundFX.unlock();
+      if (Entities.activateRush()) this.updateLiveWidgets(true);
     });
 
     document.querySelectorAll(".dock-btn").forEach((btn) => {
@@ -65,9 +101,7 @@ const UI = {
       this.renderAll();
     });
 
-    document.getElementById("vip-close-btn").addEventListener("click", () => {
-      this.closeVipModal();
-    });
+    document.getElementById("vip-close-btn").addEventListener("click", () => this.closeVipModal());
 
     document.getElementById("reset-btn").addEventListener("click", () => {
       if (confirm("Reset your 3D Gaming Cafe progress?")) {
@@ -82,6 +116,43 @@ const UI = {
     });
 
     this.renderAll();
+  },
+
+  updateLiveWidgets(force = false) {
+    const m = GameState.getCurrentMission();
+    const prog = Math.min(m.target, GameState.getMissionProgress(m));
+    const ready = prog >= m.target;
+    const rushSec = Math.ceil(Entities.rushTimer);
+    const hypePct = Math.floor(GameState.data.hype || 0);
+
+    const hash = `${m.id}_${prog}_${ready}_${rushSec}_${hypePct}`;
+    if (!force && hash === this.lastWidgetHash) return;
+    this.lastWidgetHash = hash;
+
+    this.missionTitleEl.textContent = m.title;
+    this.missionProgEl.textContent = ready ? "Completed! Tap to Claim" : `${prog} / ${m.target}`;
+    this.missionRewardEl.textContent = ready
+      ? `CLAIM +$${GameState.formatCash(m.reward)}`
+      : `+$${GameState.formatCash(m.reward)}`;
+    this.missionBarEl.classList.toggle("claimable", ready);
+
+    if (rushSec > 0) {
+      const pct = (Entities.rushTimer / GAME_CONFIG.RUSH.duration) * 100;
+      this.rushBtnEl.disabled = true;
+      this.rushBtnEl.className = "rush-btn active";
+      this.rushFillEl.style.width = `${pct}%`;
+      this.rushLabelEl.textContent = `🔥 2X • ${rushSec}s`;
+    } else if (hypePct >= 100) {
+      this.rushBtnEl.disabled = false;
+      this.rushBtnEl.className = "rush-btn ready";
+      this.rushFillEl.style.width = "100%";
+      this.rushLabelEl.textContent = "🔥 RUSH 2X!";
+    } else {
+      this.rushBtnEl.disabled = true;
+      this.rushBtnEl.className = "rush-btn";
+      this.rushFillEl.style.width = `${hypePct}%`;
+      this.rushLabelEl.textContent = `🔥 HYPE ${hypePct}%`;
+    }
   },
 
   openStationSheet(stationId) {
@@ -176,8 +247,7 @@ const UI = {
   openVipModal() {
     if (!Entities.outsideVip || Entities.outsideVip.state !== "waiting_outside") return;
     Entities.vipModalOpen = true;
-    const reward = GameState.getVipAdReward();
-    this.vipRewardEl.textContent = `+$${GameState.formatCash(reward)}`;
+    this.vipRewardEl.textContent = `+$${GameState.formatCash(GameState.getVipAdReward())}`;
     this.vipModalEl.classList.remove("hidden");
   },
 
@@ -199,9 +269,8 @@ const UI = {
 
   renderAll() {
     this.updateCash();
-    if (this.activeTab && !this.drawerEl.classList.contains("hidden")) {
-      this.renderShop();
-    }
+    this.updateLiveWidgets(true);
+    if (this.activeTab && !this.drawerEl.classList.contains("hidden")) this.renderShop();
     if (this.activeStationId !== null && !this.stationSheetEl.classList.contains("hidden")) {
       this.renderStationSheet();
     }
@@ -220,8 +289,7 @@ const UI = {
       if (!GameState.isStationZoneUnlocked(cfg.id)) return false;
       const st = GameState.data.stations[cfg.id];
       if (!st.unlocked) return cash >= GameState.getStationUnlockCost(cfg.id);
-      const partsCfg = GameState.getStationPartsConfig(cfg.id);
-      return partsCfg.some((p) => {
+      return GameState.getStationPartsConfig(cfg.id).some((p) => {
         const lvl = GameState.getPartLevel(cfg.id, p.id);
         return lvl < p.maxLevel && cash >= GameState.getPartUpgradeCost(cfg.id, p.id);
       });
@@ -235,8 +303,13 @@ const UI = {
     const canExpand =
       !GameState.data.expansions.zone2 && cash >= GameState.getExpansionCost("zone2");
 
+    const canSnackBar =
+      GameState.data.snackBarLevel < GAME_CONFIG.SNACK_BAR.maxLevel &&
+      cash >= GameState.getSnackBarCost();
+
     const canCafe =
       canExpand ||
+      canSnackBar ||
       GAME_CONFIG.CAFE_UPGRADES.some((cfg) => {
         const lvl = GameState.data.cafe[cfg.id];
         return lvl < cfg.maxLevel && cash >= GameState.getCafeUpgradeCost(cfg.id);
@@ -249,8 +322,7 @@ const UI = {
 
   refreshButtonStates() {
     document.querySelectorAll(".buy-btn[data-cost]").forEach((btn) => {
-      const cost = Number(btn.dataset.cost);
-      btn.disabled = GameState.data.cash < cost;
+      btn.disabled = GameState.data.cash < Number(btn.dataset.cost);
     });
   },
 
@@ -271,6 +343,33 @@ const UI = {
     Renderer.triggerZone2Pop();
     Renderer.spawnBurst(8.6, 0, "confetti", 32);
     Entities.addFloatingText(8.6, 0, "🏗️ ZONE 2 EXPANDED!", "#ffe259");
+    this.renderAll();
+    return true;
+  },
+
+  buySnackBar() {
+    const sb = GAME_CONFIG.SNACK_BAR;
+    if (GameState.data.snackBarLevel >= sb.maxLevel) return false;
+    const cost = GameState.getSnackBarCost();
+    if (!GameState.spendCash(cost)) {
+      SoundFX.playError();
+      Entities.addFloatingText(sb.x, sb.z, `Need $${GameState.formatCash(cost)}`, "#ffd166");
+      return false;
+    }
+
+    const wasLocked = GameState.data.snackBarLevel === 0;
+    GameState.data.snackBarLevel += 1;
+    GameState.save();
+    SoundFX.playUnlock();
+    Renderer.syncUpgrades();
+    Renderer.triggerSnackPop();
+    Renderer.spawnBurst(sb.x, sb.z, "confetti", 18);
+    Entities.addFloatingText(
+      sb.x,
+      sb.z,
+      wasLocked ? "☕ COFFEE BAR OPEN!" : `☕ BAR LV.${GameState.data.snackBarLevel}!`,
+      "#facc15"
+    );
     this.renderAll();
     return true;
   },
@@ -305,7 +404,6 @@ const UI = {
             }
           );
         } else {
-          // Clean single-button card that opens THIS setup's individual Parts Upgrade menu
           const lvl = GameState.getStationLevel(cfg.id);
           const maxLvl = GameState.getStationMaxLevel(cfg.id);
           const income = GameState.getStationIncome(cfg.id);
@@ -364,6 +462,21 @@ const UI = {
         "expand-btn",
         () => this.buyZone2Expansion(),
         !expUnlocked
+      );
+
+      const sb = GAME_CONFIG.SNACK_BAR;
+      const sbLvl = GameState.data.snackBarLevel;
+      const sbMax = sbLvl >= sb.maxLevel;
+      const sbCost = GameState.getSnackBarCost();
+      const sbIncome = GameState.getSnackBarIncome();
+      this.appendCard(
+        `☕ ${sb.name} ${sbLvl > 0 ? `(Lv.${sbLvl}/${sb.maxLevel})` : ""}`,
+        sbLvl === 0 ? sb.desc : `Earns $${GameState.formatCash(sbIncome)} per coffee/snack order`,
+        sbMax ? "MAXED" : `${sbLvl === 0 ? "Open" : "Up"} $${GameState.formatCash(sbCost)}`,
+        sbMax ? null : sbCost,
+        "snack-btn",
+        () => this.buySnackBar(),
+        sbLvl === 0
       );
 
       GAME_CONFIG.CAFE_UPGRADES.forEach((cfg) => {

@@ -75,6 +75,19 @@ const SoundFX = {
     this.tone(1046, 0.24, "triangle", 0.15, 0.24);
   },
 
+  playMissionClaim() {
+    this.tone(587, 0.09, "triangle", 0.14, 0);
+    this.tone(880, 0.11, "triangle", 0.14, 0.08);
+    this.tone(1174, 0.22, "sine", 0.15, 0.17);
+  },
+
+  playRushStart() {
+    this.tone(440, 0.09, "sawtooth", 0.09, 0);
+    this.tone(659, 0.09, "sawtooth", 0.09, 0.07);
+    this.tone(880, 0.11, "sawtooth", 0.1, 0.14);
+    this.tone(1319, 0.28, "triangle", 0.15, 0.22);
+  },
+
   playCool() {
     this.tone(420, 0.16, "sine", 0.11, 0, 920);
   },

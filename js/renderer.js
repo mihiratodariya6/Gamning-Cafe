@@ -19,10 +19,18 @@ const Renderer = {
   customerMeshes: new Map(),
   floatDomMap: new Map(),
   particles: [],
+  neonMats: [],
+  neonFill: null,
 
   zone2: null,
   zone2Pop: 1,
   expandTagEl: null,
+
+  snackBar: null,
+  snackPop: 1,
+  snackTagEl: null,
+  snackProgWrap: null,
+  snackProgFill: null,
 
   outsideVipMesh: null,
   vipTagEl: null,
@@ -63,8 +71,7 @@ const Renderer = {
     });
     this.sparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
 
-    const hemi = new THREE.HemisphereLight(0xf0f6ff, 0x3b446b, 0.95);
-    this.scene.add(hemi);
+    this.scene.add(new THREE.HemisphereLight(0xf0f6ff, 0x3b446b, 0.95));
 
     const dir = new THREE.DirectionalLight(0xfff5e4, 0.95);
     dir.position.set(14, 22, 16);
@@ -80,13 +87,16 @@ const Renderer = {
     dir.shadow.bias = -0.001;
     this.scene.add(dir);
 
-    const neonFill = new THREE.PointLight(0x38bdf8, 0.55, 24);
-    neonFill.position.set(2, 4, -2);
-    this.scene.add(neonFill);
+    this.neonFill = new THREE.PointLight(0x38bdf8, 0.6, 26);
+    this.neonFill.position.set(2, 4.5, -1);
+    this.scene.add(this.neonFill);
 
     CafeModels.buildEnvironment(this.scene);
-    CafeModels.buildCafeShell(this.scene);
+    const shell = CafeModels.buildCafeShell(this.scene);
     this.zone2 = CafeModels.buildZone2(this.scene, this.interactables);
+    this.neonMats = [...shell.neonMats, ...this.zone2.neonMats];
+
+    this.snackBar = CafeModels.buildSnackBar(this.scene, this.interactables);
     CafeModels.buildCounter(this.scene, this.interactables);
     this.buildStations();
 
@@ -116,7 +126,6 @@ const Renderer = {
     hitBox.userData = { type: "vip" };
     this.outsideVipMesh.add(hitBox);
     this.interactables.push(hitBox);
-
     this.scene.add(this.outsideVipMesh);
   },
 
@@ -131,6 +140,20 @@ const Renderer = {
     this.expandTagEl.className = "world-tag tag-expand";
     this.expandTagEl.style.display = "none";
     this.overlay.appendChild(this.expandTagEl);
+
+    this.snackTagEl = document.createElement("div");
+    this.snackTagEl.className = "world-tag tag-snack";
+    this.snackTagEl.style.display = "none";
+    this.overlay.appendChild(this.snackTagEl);
+
+    this.snackProgWrap = document.createElement("div");
+    this.snackProgWrap.className = "world-progress";
+    this.snackProgWrap.style.display = "none";
+    this.snackProgFill = document.createElement("div");
+    this.snackProgFill.className = "world-progress-fill";
+    this.snackProgFill.style.background = "linear-gradient(90deg, #f59e0b, #fde047)";
+    this.snackProgWrap.appendChild(this.snackProgFill);
+    this.overlay.appendChild(this.snackProgWrap);
 
     this.vipTagEl = document.createElement("div");
     this.vipTagEl.className = "world-tag tag-vip-outside";
@@ -212,8 +235,7 @@ const Renderer = {
         vy: 3.8 + Math.random() * 2.2,
         vz: Math.sin(angle) * speed,
         spin: 8 + Math.random() * 6,
-        life: 0.9 + Math.random() * 0.35,
-        maxLife: 1.25
+        life: 0.9 + Math.random() * 0.35
       });
     }
   },
@@ -225,8 +247,7 @@ const Renderer = {
         : [colorHex];
 
     for (let i = 0; i < count; i++) {
-      const c = palette[i % palette.length];
-      const mat = new THREE.MeshBasicMaterial({ color: c });
+      const mat = new THREE.MeshBasicMaterial({ color: palette[i % palette.length] });
       const mesh = new THREE.Mesh(this.sparkGeo, mat);
       mesh.position.set(x, 0.9, z);
       this.scene.add(mesh);
@@ -240,8 +261,7 @@ const Renderer = {
         vy: 3.0 + Math.random() * 3.0,
         vz: Math.sin(angle) * speed,
         spin: 7 + Math.random() * 7,
-        life: 0.7 + Math.random() * 0.3,
-        maxLife: 1.0
+        life: 0.7 + Math.random() * 0.3
       });
     }
   },
@@ -253,38 +273,18 @@ const Renderer = {
       root.rotation.y = cfg.rotY;
 
       const lockedGroup = new THREE.Group();
-      const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 0.08, 1.5),
-        new THREE.MeshStandardMaterial({
-          color: 0x16c768,
-          transparent: true,
-          opacity: 0.38,
-          roughness: 0.4
-        })
-      );
-      pad.position.y = 0.04;
-      lockedGroup.add(pad);
-
-      const border = new THREE.Mesh(
-        new THREE.BoxGeometry(2.0, 0.05, 1.6),
-        new THREE.MeshBasicMaterial({ color: 0x22ff88, wireframe: true })
-      );
-      border.position.y = 0.05;
-      lockedGroup.add(border);
+      const padMat = new THREE.MeshStandardMaterial({ color: 0x16c768, transparent: true, opacity: 0.38, roughness: 0.4 });
+      lockedGroup.add(CafeModels.box(1.9, 0.08, 1.5, padMat, 0, 0.04, 0));
+      lockedGroup.add(CafeModels.box(2.0, 0.05, 1.6, new THREE.MeshBasicMaterial({ color: 0x22ff88, wireframe: true }), 0, 0.05, 0));
       root.add(lockedGroup);
 
       const built = CafeModels.buildStationMeshes(cfg);
       root.add(built.unlockedGroup);
 
-      const hitBox = new THREE.Mesh(
-        new THREE.BoxGeometry(2.15, 2.2, 2.5),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      hitBox.position.set(0, 1.0, 0.4);
+      const hitBox = CafeModels.box(2.15, 2.2, 2.5, new THREE.MeshBasicMaterial({ visible: false }), 0, 1.0, 0.4);
       hitBox.userData = { type: "station", id: cfg.id };
       root.add(hitBox);
       this.interactables.push(hitBox);
-
       this.scene.add(root);
 
       const tagEl = document.createElement("div");
@@ -313,15 +313,7 @@ const Renderer = {
         cfg,
         root,
         lockedGroup,
-        unlockedGroup: built.unlockedGroup,
-        tableMat: built.tableMat,
-        chairMat: built.chairMat,
-        gearMat: built.gearMat,
-        rigMat: built.rigMat,
-        screenMat: built.screenMat,
-        rgbStripMat: built.rgbStripMat,
-        deskTrimMesh: built.deskTrimMesh,
-        extraMonitorGroup: built.extraMonitorGroup,
+        ...built,
         popScale: 1,
         tagEl,
         playWrap,
@@ -341,8 +333,11 @@ const Renderer = {
   },
 
   triggerPop(stationId) {
-    const view = this.stationViews[stationId];
-    if (view) view.popScale = 0.25;
+    if (this.stationViews[stationId]) this.stationViews[stationId].popScale = 0.25;
+  },
+
+  triggerSnackPop() {
+    this.snackPop = 0.25;
   },
 
   triggerZone2Pop() {
@@ -356,6 +351,10 @@ const Renderer = {
     this.zone2.unlockedGroup.visible = z2Unlocked;
     this.targetLookX = z2Unlocked ? 3.1 : 1.1;
 
+    const sbUnlocked = GameState.data.snackBarLevel > 0;
+    this.snackBar.lockedGroup.visible = !sbUnlocked;
+    this.snackBar.unlockedGroup.visible = sbUnlocked;
+
     GAME_CONFIG.STATIONS.forEach((cfg) => {
       const st = GameState.data.stations[cfg.id];
       const view = this.stationViews[cfg.id];
@@ -363,16 +362,11 @@ const Renderer = {
       view.root.visible = zoneOpen;
       view.lockedGroup.visible = zoneOpen && !st.unlocked;
       view.unlockedGroup.visible = zoneOpen && st.unlocked;
-
-      // Apply this station's individual 3D part visual upgrades!
-      if (st.unlocked) {
-        CafeModels.applyStationPartVisuals(view, st, cfg);
-      }
+      if (st.unlocked) CafeModels.applyStationPartVisuals(view, st, cfg);
     });
 
     this.cashierMesh.visible = GameState.data.staff.cashier > 0;
     this.techMesh.visible = GameState.data.staff.technician > 0;
-
     this.propAC.visible = GameState.data.cafe.ac > 0;
     this.propWifi.visible = GameState.data.cafe.wifi > 0;
     this.propVending.visible = GameState.data.cafe.snacks > 0;
@@ -391,13 +385,10 @@ const Renderer = {
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.interactables, false);
     for (const hit of hits) {
-      if (this.isObjectVisible(hit.object)) {
-        return hit.object.userData;
-      }
+      if (this.isObjectVisible(hit.object)) return hit.object.userData;
     }
     return null;
   },
@@ -414,6 +405,18 @@ const Renderer = {
   draw(dt) {
     this.time += dt;
 
+    // Esports Rush Mode Disco Neon Lights
+    const rushOn = Entities.isRushActive();
+    if (rushOn) {
+      this.neonMats.forEach((n) => n.mat.color.setHSL((this.time * 0.9 + n.offset) % 1, 1.0, 0.58));
+      this.neonFill.color.setHSL((this.time * 0.7) % 1, 1.0, 0.58);
+      this.neonFill.intensity = 1.45;
+    } else {
+      this.neonMats.forEach((n) => n.mat.color.setHex(n.baseHex));
+      this.neonFill.color.setHex(0x38bdf8);
+      this.neonFill.intensity = 0.6;
+    }
+
     if (Math.abs(this.lookX - this.targetLookX) > 0.01) {
       this.lookX += (this.targetLookX - this.lookX) * Math.min(1, dt * 4);
       this.updateCamera();
@@ -422,6 +425,11 @@ const Renderer = {
     if (this.zone2Pop < 1) {
       this.zone2Pop = Math.min(1, this.zone2Pop + dt * 3.5);
       this.zone2.unlockedGroup.scale.set(1, this.zone2Pop, 1);
+    }
+
+    if (this.snackPop < 1) {
+      this.snackPop = Math.min(1, this.snackPop + dt * 4.2);
+      this.snackBar.unlockedGroup.scale.setScalar(this.snackPop);
     }
 
     // 1. Particles
@@ -445,26 +453,51 @@ const Renderer = {
         p.vz *= 0.7;
       }
       p.mesh.rotation.y += p.spin * dt;
-      const scale = Math.min(1, p.life * 2.5);
-      p.mesh.scale.setScalar(scale);
+      p.mesh.scale.setScalar(Math.min(1, p.life * 2.5));
     }
 
     // 2. Zone 2 Expand Tag
     if (!GameState.data.expansions.zone2) {
       const exp = GAME_CONFIG.EXPANSIONS.zone2;
       const cost = GameState.getExpansionCost("zone2");
-      const canAfford = GameState.data.cash >= cost;
       const pos = this.projectToScreen(exp.x, 0.75, exp.z);
       this.expandTagEl.style.display = "block";
       this.expandTagEl.style.left = pos.x + "px";
       this.expandTagEl.style.top = pos.y + "px";
-      this.expandTagEl.className = "world-tag tag-expand" + (canAfford ? "" : " cant-afford");
+      this.expandTagEl.className = "world-tag tag-expand" + (GameState.data.cash >= cost ? "" : " cant-afford");
       this.expandTagEl.textContent = `🏗️ EXPAND WING • $${GameState.formatCash(cost)}`;
     } else {
       this.expandTagEl.style.display = "none";
     }
 
-    // 3. Stations & Playing Timers
+    // 3. Coffee & Snack Bar Tag / Progress
+    const sb = GAME_CONFIG.SNACK_BAR;
+    if (GameState.data.snackBarLevel === 0) {
+      const sbCost = GameState.getSnackBarCost();
+      const pos = this.projectToScreen(sb.x, 0.6, sb.z);
+      this.snackTagEl.style.display = "block";
+      this.snackTagEl.style.left = pos.x + "px";
+      this.snackTagEl.style.top = pos.y + "px";
+      this.snackTagEl.className = "world-tag tag-snack" + (GameState.data.cash >= sbCost ? "" : " cant-afford");
+      this.snackTagEl.textContent = `☕ $${GameState.formatCash(sbCost)}`;
+      this.snackProgWrap.style.display = "none";
+    } else {
+      this.snackTagEl.style.display = "none";
+      const snackCust = Entities.customers.find(
+        (c) => c.id === Entities.snackBarOccupiedBy && c.state === "buying_snack"
+      );
+      if (snackCust) {
+        const pos = this.projectToScreen(sb.standX, 1.85, sb.standZ);
+        this.snackProgWrap.style.display = "block";
+        this.snackProgWrap.style.left = pos.x + "px";
+        this.snackProgWrap.style.top = pos.y + "px";
+        this.snackProgFill.style.width = Math.min(100, (snackCust.snackProgress / sb.serveTime) * 100) + "%";
+      } else {
+        this.snackProgWrap.style.display = "none";
+      }
+    }
+
+    // 4. Stations & Play Timers
     GAME_CONFIG.STATIONS.forEach((cfg) => {
       const st = GameState.data.stations[cfg.id];
       const view = this.stationViews[cfg.id];
@@ -477,18 +510,16 @@ const Renderer = {
       }
 
       const isOccupied = Boolean(Entities.occupiedStations[cfg.id]);
-
       if (view.popScale < 1) {
         view.popScale = Math.min(1, view.popScale + dt * 4.2);
-        const s = view.popScale;
-        view.unlockedGroup.scale.set(s, s, s);
+        view.unlockedGroup.scale.setScalar(view.popScale);
       }
 
       if (st.unlocked && view.screenMat) {
         if (st.needsClean) {
           view.screenMat.color.setHex(Math.sin(this.time * 12) > 0 ? 0xff2e55 : 0x550011);
-        } else if (cfg.type === "rgb" || cfg.type === "streamer" || (st.parts.rig || 1) >= 4) {
-          const hue = (this.time * 0.25 + cfg.id * 0.2) % 1;
+        } else if (cfg.type === "rgb" || cfg.type === "streamer" || (st.parts.rig || 1) >= 4 || rushOn) {
+          const hue = (this.time * (rushOn ? 0.8 : 0.25) + cfg.id * 0.2) % 1;
           view.screenMat.color.setHSL(hue, 0.95, 0.6);
           if (view.rgbStripMat) view.rgbStripMat.color.setHSL((hue + 0.3) % 1, 0.95, 0.6);
         } else {
@@ -502,8 +533,7 @@ const Renderer = {
         view.tagEl.style.display = "block";
         view.tagEl.style.left = pos.x + "px";
         view.tagEl.style.top = pos.y + "px";
-        const canAfford = GameState.data.cash >= unlockCost;
-        view.tagEl.className = "world-tag tag-unlock" + (canAfford ? "" : " cant-afford");
+        view.tagEl.className = "world-tag tag-unlock" + (GameState.data.cash >= unlockCost ? "" : " cant-afford");
         view.tagEl.textContent = `🔓 $${GameState.formatCash(unlockCost)}`;
         view.playWrap.style.display = "none";
       } else if (st.needsClean) {
@@ -516,31 +546,28 @@ const Renderer = {
         view.playWrap.style.display = "none";
       } else {
         view.tagEl.style.display = "none";
-        if (isOccupied) {
-          const cust = Entities.customers.find((c) => c.id === Entities.occupiedStations[cfg.id]);
-          if (cust && cust.state === "playing") {
-            const pct = Math.min(100, (cust.playProgress / cust.playDuration) * 100);
-            const remSecs = Math.max(1, Math.ceil(cust.playDuration - cust.playProgress));
-            const pos = this.projectToScreen(cfg.seatX, 1.95, cfg.seatZ);
-            view.playWrap.style.display = "flex";
-            view.playWrap.style.left = pos.x + "px";
-            view.playWrap.style.top = pos.y + "px";
-            view.playTimeText.textContent = `🎮 ${remSecs}s`;
-            view.progFill.style.width = pct + "%";
-          } else {
-            view.playWrap.style.display = "none";
-          }
+        const cust = isOccupied
+          ? Entities.customers.find((c) => c.id === Entities.occupiedStations[cfg.id])
+          : null;
+        if (cust && cust.state === "playing") {
+          const pct = Math.min(100, (cust.playProgress / cust.playDuration) * 100);
+          const remSecs = Math.max(1, Math.ceil(cust.playDuration - cust.playProgress));
+          const pos = this.projectToScreen(cfg.seatX, 1.95, cfg.seatZ);
+          view.playWrap.style.display = "flex";
+          view.playWrap.style.left = pos.x + "px";
+          view.playWrap.style.top = pos.y + "px";
+          view.playTimeText.textContent = `🎮 ${remSecs}s`;
+          view.progFill.style.width = pct + "%";
         } else {
           view.playWrap.style.display = "none";
         }
       }
     });
 
-    // 4. Counter Patience Timer & Check-In Alert
+    // 5. Counter Patience Timer
     const frontCustomer = Entities.customers.find(
       (c) => c.state === "waiting_counter" && c.queueIndex === 0
     );
-
     if (frontCustomer) {
       const pPos = this.projectToScreen(frontCustomer.x, 1.75, frontCustomer.z);
       const pct = Math.max(0, (frontCustomer.patience / frontCustomer.maxPatience) * 100);
@@ -566,14 +593,11 @@ const Renderer = {
       this.counterTagEl.style.display = "none";
     }
 
-    // 5. Outside VIP
+    // 6. Outside VIP
     const vip = Entities.outsideVip;
     if (vip) {
       this.outsideVipMesh.visible = true;
-      const bob =
-        vip.state === "waiting_outside"
-          ? Math.abs(Math.sin(vip.walkPhase)) * 0.08
-          : Math.abs(Math.sin(vip.walkPhase)) * 0.14;
+      const bob = Math.abs(Math.sin(vip.walkPhase)) * (vip.state === "waiting_outside" ? 0.08 : 0.14);
       this.outsideVipMesh.position.set(vip.x, -0.18 + bob, vip.z);
       this.outsideVipMesh.rotation.y = vip.rotY;
 
@@ -591,15 +615,13 @@ const Renderer = {
       this.vipTagEl.style.display = "none";
     }
 
-    // 6. Technician
+    // 7. Technician & Customers
     if (this.techMesh.visible) {
       const t = Entities.technician;
-      const bob = t.isMoving ? Math.abs(Math.sin(t.walkPhase)) * 0.14 : 0;
-      this.techMesh.position.set(t.x, bob, t.z);
+      this.techMesh.position.set(t.x, t.isMoving ? Math.abs(Math.sin(t.walkPhase)) * 0.14 : 0, t.z);
       this.techMesh.rotation.y = t.rotY;
     }
 
-    // 7. Customers
     const activeIds = new Set();
     Entities.customers.forEach((c) => {
       activeIds.add(c.id);
@@ -611,7 +633,12 @@ const Renderer = {
       }
 
       let y = 0;
-      if (c.state === "walking_to_queue" || c.state === "walking_to_seat" || c.state === "leaving") {
+      if (
+        c.state === "walking_to_queue" ||
+        c.state === "walking_to_seat" ||
+        c.state === "walking_to_snack" ||
+        c.state === "leaving"
+      ) {
         y = Math.abs(Math.sin(c.walkPhase)) * 0.14;
       } else if (c.state === "playing") {
         const cfg = GAME_CONFIG.STATIONS[c.stationId];

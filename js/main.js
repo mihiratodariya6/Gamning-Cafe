@@ -26,9 +26,7 @@
       const dx = e.clientX - lastX;
       lastX = e.clientX;
       movedDist += Math.abs(dx);
-      if (movedDist > 6) {
-        Renderer.rotateCamera(-dx * 0.0055);
-      }
+      if (movedDist > 6) Renderer.rotateCamera(-dx * 0.0055);
     });
 
     window.addEventListener("pointerup", (e) => {
@@ -37,7 +35,6 @@
 
       if (movedDist < 10) {
         const hit = Renderer.pickObject(e.clientX, e.clientY);
-
         if (!hit) {
           UI.closeDrawer();
           UI.closeStationSheet();
@@ -50,6 +47,13 @@
           Entities.checkInFrontCustomer(true);
         } else if (hit.type === "station") {
           handleStationTap(hit.id);
+        } else if (hit.type === "snackbar") {
+          UI.closeStationSheet();
+          if (GameState.data.snackBarLevel === 0) {
+            UI.buySnackBar();
+          } else {
+            UI.openDrawer("cafe");
+          }
         } else if (hit.type === "expand") {
           UI.closeDrawer();
           UI.closeStationSheet();
@@ -68,9 +72,7 @@
 
     canvas.addEventListener(
       "wheel",
-      (e) => {
-        Renderer.zoomCamera(e.deltaY * 0.0007);
-      },
+      (e) => Renderer.zoomCamera(e.deltaY * 0.0007),
       { passive: true }
     );
 
@@ -109,7 +111,6 @@
       return;
     }
 
-    // If overheated, cool it first; otherwise open THIS setup's individual Parts Upgrade menu
     if (st.needsClean) {
       Entities.cleanStation(stationId);
     } else {
@@ -129,6 +130,7 @@
 
     Entities.update(dt);
     Renderer.draw(dt);
+    UI.updateLiveWidgets();
 
     if (uiCashCache !== GameState.data.cash) {
       uiCashCache = GameState.data.cash;
