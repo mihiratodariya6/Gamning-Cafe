@@ -1,23 +1,29 @@
 const UI = {
   activeTab: null,
   cashEl: null,
+  levelEl: null,
   drawerEl: null,
   titleEl: null,
   listEl: null,
   soundBtn: null,
+  vipModalEl: null,
+  vipRewardEl: null,
 
   TITLES: {
     stations: "🖥️ Gaming Setups",
     staff: "🧑‍💻 Hire Staff",
-    cafe: "⚡ Cafe Upgrades"
+    cafe: "🏗️ Expand & Upgrades"
   },
 
   init() {
     this.cashEl = document.getElementById("cash-display");
+    this.levelEl = document.getElementById("level-display");
     this.drawerEl = document.getElementById("shop-drawer");
     this.titleEl = document.getElementById("drawer-title");
     this.listEl = document.getElementById("shop-list");
     this.soundBtn = document.getElementById("sound-btn");
+    this.vipModalEl = document.getElementById("vip-modal");
+    this.vipRewardEl = document.getElementById("vip-reward-amount");
 
     this.soundBtn.textContent = SoundFX.muted ? "🔇" : "🔊";
     this.soundBtn.addEventListener("click", () => {
@@ -40,16 +46,41 @@ const UI = {
 
     document.getElementById("close-drawer").addEventListener("click", () => this.closeDrawer());
 
+    // VIP Ad Modal Buttons (Ready for real AdMob hook in final step)
+    document.getElementById("vip-claim-btn").addEventListener("click", () => {
+      Entities.claimOutsideVipBonus();
+      this.closeVipModal();
+      this.renderAll();
+    });
+
+    document.getElementById("vip-close-btn").addEventListener("click", () => {
+      this.closeVipModal();
+    });
+
     document.getElementById("reset-btn").addEventListener("click", () => {
       if (confirm("Reset your 3D Gaming Cafe progress?")) {
         GameState.reset();
         Entities.reset();
         Renderer.syncUpgrades();
+        Renderer.resize();
         this.renderAll();
       }
     });
 
     this.renderAll();
+  },
+
+  openVipModal() {
+    if (!Entities.outsideVip || Entities.outsideVip.state !== "waiting_outside") return;
+    Entities.vipModalOpen = true;
+    const reward = GameState.getVipAdReward();
+    this.vipRewardEl.textContent = `+$${GameState.formatCash(reward)}`;
+    this.vipModalEl.classList.remove("hidden");
+  },
+
+  closeVipModal() {
+    Entities.vipModalOpen = false;
+    this.vipModalEl.classList.add("hidden");
   },
 
   openDrawer(tab) {
@@ -65,6 +96,7 @@ const UI = {
 
   renderAll() {
     this.updateCash();
+    this.levelEl.textContent = `LVL ${GameState.getCafeLevel()}`;
     if (this.activeTab) this.renderShop();
   },
 
@@ -78,8 +110,12 @@ const UI = {
     const cash = GameState.data.cash;
 
     const canStation = GAME_CONFIG.STATIONS.some((cfg) => {
+      if (!GameState.isStationZoneUnlocked(cfg.id)) return false;
       const st = GameState.data.stations[cfg.id];
-      return cash >= (st.unlocked ? GameState.getStationUpgradeCost(cfg.id) : cfg.unlockCost);
+      return (
+        cash >=
+        (st.unlocked ? GameState.getStationUpgradeCost(cfg.id) : GameState.getStationUnlockCost(cfg.id))
+      );
     });
 
     const canStaff = GAME_CONFIG.STAFF.some((cfg) => {
@@ -87,10 +123,15 @@ const UI = {
       return lvl < cfg.maxLevel && cash >= GameState.getStaffCost(cfg.id);
     });
 
-    const canCafe = GAME_CONFIG.CAFE_UPGRADES.some((cfg) => {
-      const lvl = GameState.data.cafe[cfg.id];
-      return lvl < cfg.maxLevel && cash >= GameState.getCafeUpgradeCost(cfg.id);
-    });
+    const canExpand =
+      !GameState.data.expansions.zone2 && cash >= GameState.getExpansionCost("zone2");
+
+    const canCafe =
+      canExpand ||
+      GAME_CONFIG.CAFE_UPGRADES.some((cfg) => {
+        const lvl = GameState.data.cafe[cfg.id];
+        return lvl < cfg.maxLevel && cash >= GameState.getCafeUpgradeCost(cfg.id);
+      });
 
     document.getElementById("dot-stations").classList.toggle("show", canStation);
     document.getElementById("dot-staff").classList.toggle("show", canStaff);
@@ -105,21 +146,45 @@ const UI = {
     });
   },
 
+  buyZone2Expansion() {
+    if (GameState.data.expansions.zone2) return false;
+    const cost = GameState.getExpansionCost("zone2");
+    if (!GameState.spendCash(cost)) {
+      SoundFX.playError();
+      const exp = GAME_CONFIG.EXPANSIONS.zone2;
+      Entities.addFloatingText(exp.x, exp.z, `Need $${GameState.formatCash(cost)}`, "#ffd166");
+      return false;
+    }
+
+    GameState.data.expansions.zone2 = true;
+    GameState.save();
+    SoundFX.playUnlock();
+    Renderer.syncUpgrades();
+    Renderer.triggerZone2Pop();
+    Renderer.spawnBurst(8.6, 0, "confetti", 32);
+    Entities.addFloatingText(8.6, 0, "🏗️ ZONE 2 EXPANDED!", "#ffe259");
+    this.renderAll();
+    return true;
+  },
+
   renderShop() {
     this.listEl.innerHTML = "";
 
     if (this.activeTab === "stations") {
       GAME_CONFIG.STATIONS.forEach((cfg) => {
+        if (!GameState.isStationZoneUnlocked(cfg.id)) return;
         const st = GameState.data.stations[cfg.id];
         if (!st.unlocked) {
+          const unlockCost = GameState.getStationUnlockCost(cfg.id);
+          const previewIncome = GameState.getStationIncome(cfg.id);
           this.appendCard(
             cfg.name,
-            `Earns $${GameState.formatCash(cfg.baseIncome)}/session`,
-            `Unlock $${GameState.formatCash(cfg.unlockCost)}`,
-            cfg.unlockCost,
-            true,
+            `Earns $${GameState.formatCash(previewIncome)}/session`,
+            `Unlock $${GameState.formatCash(unlockCost)}`,
+            unlockCost,
+            "unlock-btn",
             () => {
-              if (GameState.spendCash(cfg.unlockCost)) {
+              if (GameState.spendCash(unlockCost)) {
                 st.unlocked = true;
                 SoundFX.playUnlock();
                 Renderer.syncUpgrades();
@@ -138,7 +203,7 @@ const UI = {
             `Earns $${GameState.formatCash(income)}/session`,
             `Up $${GameState.formatCash(upgCost)}`,
             upgCost,
-            false,
+            "",
             () => {
               if (GameState.spendCash(upgCost)) {
                 st.level += 1;
@@ -162,7 +227,7 @@ const UI = {
           cfg.desc,
           isMax ? "MAXED" : `${lvl === 0 ? "Hire" : "Up"} $${GameState.formatCash(cost)}`,
           isMax ? null : cost,
-          lvl === 0,
+          lvl === 0 ? "unlock-btn" : "",
           () => {
             if (!isMax && GameState.spendCash(cost)) {
               GameState.data.staff[cfg.id] += 1;
@@ -174,6 +239,20 @@ const UI = {
         );
       });
     } else if (this.activeTab === "cafe") {
+      // Top Highlight Card: Live Area Expansion (Zone 2)
+      const exp = GAME_CONFIG.EXPANSIONS.zone2;
+      const expUnlocked = GameState.data.expansions.zone2;
+      const expCost = GameState.getExpansionCost("zone2");
+      this.appendCard(
+        `🏗️ ${exp.name}`,
+        exp.desc,
+        expUnlocked ? "EXPANDED ✓" : `Expand $${GameState.formatCash(expCost)}`,
+        expUnlocked ? null : expCost,
+        "expand-btn",
+        () => this.buyZone2Expansion(),
+        !expUnlocked
+      );
+
       GAME_CONFIG.CAFE_UPGRADES.forEach((cfg) => {
         const lvl = GameState.data.cafe[cfg.id];
         const isMax = lvl >= cfg.maxLevel;
@@ -183,7 +262,7 @@ const UI = {
           cfg.desc,
           isMax ? "MAXED" : `Up $${GameState.formatCash(cost)}`,
           isMax ? null : cost,
-          false,
+          "",
           () => {
             if (!isMax && GameState.spendCash(cost)) {
               GameState.data.cafe[cfg.id] += 1;
@@ -197,16 +276,16 @@ const UI = {
     }
   },
 
-  appendCard(title, sub, btnText, cost, isUnlock, onClick) {
+  appendCard(title, sub, btnText, cost, btnClass, onClick, highlight = false) {
     const card = document.createElement("div");
-    card.className = "shop-card";
+    card.className = "shop-card" + (highlight ? " highlight-card" : "");
 
     const info = document.createElement("div");
     info.className = "card-info";
     info.innerHTML = `<div class="card-title">${title}</div><div class="card-sub">${sub}</div>`;
 
     const btn = document.createElement("button");
-    btn.className = "buy-btn" + (isUnlock ? " unlock-btn" : "");
+    btn.className = "buy-btn" + (btnClass ? " " + btnClass : "");
     btn.textContent = btnText;
 
     if (cost === null) {

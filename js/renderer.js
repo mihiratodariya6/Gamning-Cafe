@@ -8,16 +8,28 @@ const Renderer = {
   pointer: new THREE.Vector2(),
   time: 0,
 
-  baseDist: 21,
-  camYaw: 0.74,
+  baseDist: 22,
+  camYaw: 0.72,
   camZoom: 1.0,
+  lookX: 0.6,
+  targetLookX: 0.6,
 
   interactables: [],
   stationViews: {},
   customerMeshes: new Map(),
-  vipDomMap: new Map(),
   floatDomMap: new Map(),
   particles: [],
+
+  zone2: null,
+  zone2Pop: 1,
+  expandTagEl: null,
+
+  outsideVipMesh: null,
+  vipTagEl: null,
+
+  patienceWrapEl: null,
+  patienceTextEl: null,
+  patienceFillEl: null,
 
   coinGeo: null,
   coinMat: null,
@@ -40,9 +52,8 @@ const Renderer = {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 160);
 
-    // Shared particle geometries
     this.coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12);
     this.coinMat = new THREE.MeshStandardMaterial({
       color: 0xffd700,
@@ -57,12 +68,12 @@ const Renderer = {
     this.scene.add(hemi);
 
     const dir = new THREE.DirectionalLight(0xfff5e4, 0.95);
-    dir.position.set(12, 20, 14);
+    dir.position.set(14, 22, 16);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
     dir.shadow.camera.near = 2;
-    dir.shadow.camera.far = 55;
-    const d = 13.5;
+    dir.shadow.camera.far = 65;
+    const d = 17;
     dir.shadow.camera.left = -d;
     dir.shadow.camera.right = d;
     dir.shadow.camera.top = d;
@@ -70,13 +81,14 @@ const Renderer = {
     dir.shadow.bias = -0.001;
     this.scene.add(dir);
 
-    const neonFill = new THREE.PointLight(0x38bdf8, 0.55, 18);
-    neonFill.position.set(-2, 4, -2);
+    const neonFill = new THREE.PointLight(0x38bdf8, 0.55, 24);
+    neonFill.position.set(2, 4, -2);
     this.scene.add(neonFill);
 
-    // Build Modular 3D World & Detailed Cafe
+    // Build World, Main Cafe, and Zone 2 Expansion
     CafeModels.buildEnvironment(this.scene);
     CafeModels.buildCafeShell(this.scene);
+    this.zone2 = CafeModels.buildZone2(this.scene, this.interactables);
     CafeModels.buildCounter(this.scene, this.interactables);
     this.buildStations();
 
@@ -86,16 +98,72 @@ const Renderer = {
     this.propVending = props.propVending;
 
     this.buildStaffMeshes();
+    this.buildOutsideVipMesh();
+    this.buildOverlayWidgets();
 
+    this.resize();
+    window.addEventListener("resize", () => this.resize());
+    this.syncUpgrades();
+  },
+
+  buildOutsideVipMesh() {
+    this.outsideVipMesh = CafeModels.buildCharacter(0xffc800, false, true);
+    this.outsideVipMesh.visible = false;
+
+    const hitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 2.2, 1.5),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitBox.position.y = 0.9;
+    hitBox.userData = { type: "vip" };
+    this.outsideVipMesh.add(hitBox);
+    this.interactables.push(hitBox);
+
+    this.scene.add(this.outsideVipMesh);
+  },
+
+  buildOverlayWidgets() {
     this.counterTagEl = document.createElement("div");
     this.counterTagEl.className = "world-tag tag-checkin";
     this.counterTagEl.textContent = "👇 TAP CHECK IN";
     this.counterTagEl.style.display = "none";
     this.overlay.appendChild(this.counterTagEl);
 
-    this.resize();
-    window.addEventListener("resize", () => this.resize());
-    this.syncUpgrades();
+    this.expandTagEl = document.createElement("div");
+    this.expandTagEl.className = "world-tag tag-expand";
+    this.expandTagEl.style.display = "none";
+    this.overlay.appendChild(this.expandTagEl);
+
+    // Clickable Floating VIP Button
+    this.vipTagEl = document.createElement("div");
+    this.vipTagEl.className = "world-tag tag-vip-outside";
+    this.vipTagEl.textContent = "👑 VIP BONUS! TAP";
+    this.vipTagEl.style.display = "none";
+    this.vipTagEl.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      SoundFX.unlock();
+      UI.openVipModal();
+    });
+    this.overlay.appendChild(this.vipTagEl);
+
+    // 15-Second Patience Timer Widget (for Front Cash Counter Customer)
+    this.patienceWrapEl = document.createElement("div");
+    this.patienceWrapEl.className = "patience-wrap";
+    this.patienceWrapEl.style.display = "none";
+
+    this.patienceTextEl = document.createElement("div");
+    this.patienceTextEl.className = "patience-text";
+    this.patienceTextEl.textContent = "⏱️ 15s";
+
+    const bar = document.createElement("div");
+    bar.className = "patience-bar";
+    this.patienceFillEl = document.createElement("div");
+    this.patienceFillEl.className = "patience-fill";
+    bar.appendChild(this.patienceFillEl);
+
+    this.patienceWrapEl.appendChild(this.patienceTextEl);
+    this.patienceWrapEl.appendChild(bar);
+    this.overlay.appendChild(this.patienceWrapEl);
   },
 
   resize() {
@@ -106,17 +174,19 @@ const Renderer = {
     this.camera.updateProjectionMatrix();
 
     const aspect = w / h;
-    this.baseDist = aspect < 0.7 ? Math.min(36, 19.0 / aspect) : aspect < 1.1 ? 25.0 : 21.5;
+    const expandedBoost = GameState.data && GameState.data.expansions.zone2 ? 1.18 : 1.0;
+    const rawDist = aspect < 0.7 ? Math.min(36, 19.5 / aspect) : aspect < 1.1 ? 25.5 : 22.5;
+    this.baseDist = rawDist * expandedBoost;
     this.updateCamera();
   },
 
   rotateCamera(deltaYaw) {
-    this.camYaw = Math.max(0.28, Math.min(1.25, this.camYaw + deltaYaw));
+    this.camYaw = Math.max(0.25, Math.min(1.25, this.camYaw + deltaYaw));
     this.updateCamera();
   },
 
   zoomCamera(deltaZoom) {
-    this.camZoom = Math.max(0.68, Math.min(1.42, this.camZoom + deltaZoom));
+    this.camZoom = Math.max(0.65, Math.min(1.5, this.camZoom + deltaZoom));
     this.updateCamera();
   },
 
@@ -124,11 +194,11 @@ const Renderer = {
     const d = this.baseDist * this.camZoom;
     const horiz = d * 1.06;
     this.camera.position.set(
-      Math.sin(this.camYaw) * horiz,
+      this.lookX + Math.sin(this.camYaw) * horiz,
       d * 0.85,
-      Math.cos(this.camYaw) * horiz
+      0.85 + Math.cos(this.camYaw) * horiz
     );
-    this.camera.lookAt(0.2, 0.25, 0.85);
+    this.camera.lookAt(this.lookX, 0.25, 0.85);
   },
 
   spawnCoins(x, z, count = 6) {
@@ -153,9 +223,10 @@ const Renderer = {
   },
 
   spawnBurst(x, z, colorHex = 0x22ff88, count = 12) {
-    const palette = colorHex === "confetti"
-      ? [0xff2e97, 0x00f0ff, 0x22ff88, 0xffd700, 0xa855f7]
-      : [colorHex];
+    const palette =
+      colorHex === "confetti"
+        ? [0xff2e97, 0x00f0ff, 0x22ff88, 0xffd700, 0xa855f7]
+        : [colorHex];
 
     for (let i = 0; i < count; i++) {
       const c = palette[i % palette.length];
@@ -165,16 +236,16 @@ const Renderer = {
       this.scene.add(mesh);
 
       const angle = Math.random() * Math.PI * 2;
-      const speed = 1.5 + Math.random() * 2.4;
+      const speed = 1.5 + Math.random() * 2.6;
       this.particles.push({
         mesh,
         mat,
         vx: Math.cos(angle) * speed,
-        vy: 3.0 + Math.random() * 2.8,
+        vy: 3.0 + Math.random() * 3.0,
         vz: Math.sin(angle) * speed,
         spin: 7 + Math.random() * 7,
-        life: 0.65 + Math.random() * 0.3,
-        maxLife: 0.95
+        life: 0.7 + Math.random() * 0.3,
+        maxLife: 1.0
       });
     }
   },
@@ -185,7 +256,6 @@ const Renderer = {
       root.position.set(cfg.x, 0, cfg.z);
       root.rotation.y = cfg.rotY;
 
-      // Locked Floor Pad
       const lockedGroup = new THREE.Group();
       const pad = new THREE.Mesh(
         new THREE.BoxGeometry(1.9, 0.08, 1.5),
@@ -207,7 +277,6 @@ const Renderer = {
       lockedGroup.add(border);
       root.add(lockedGroup);
 
-      // Detailed Unlocked Setup from CafeModels
       const built = CafeModels.buildStationMeshes(cfg);
       root.add(built.unlockedGroup);
 
@@ -263,12 +332,24 @@ const Renderer = {
     if (view) view.popScale = 0.2;
   },
 
+  triggerZone2Pop() {
+    this.zone2Pop = 0.25;
+    this.resize();
+  },
+
   syncUpgrades() {
+    const z2Unlocked = Boolean(GameState.data.expansions.zone2);
+    this.zone2.lockedGroup.visible = !z2Unlocked;
+    this.zone2.unlockedGroup.visible = z2Unlocked;
+    this.targetLookX = z2Unlocked ? 3.1 : 1.1;
+
     GAME_CONFIG.STATIONS.forEach((cfg) => {
       const st = GameState.data.stations[cfg.id];
       const view = this.stationViews[cfg.id];
-      view.lockedGroup.visible = !st.unlocked;
-      view.unlockedGroup.visible = st.unlocked;
+      const zoneOpen = GameState.isStationZoneUnlocked(cfg.id);
+      view.root.visible = zoneOpen;
+      view.lockedGroup.visible = zoneOpen && !st.unlocked;
+      view.unlockedGroup.visible = zoneOpen && st.unlocked;
     });
 
     this.cashierMesh.visible = GameState.data.staff.cashier > 0;
@@ -279,6 +360,15 @@ const Renderer = {
     this.propVending.visible = GameState.data.cafe.snacks > 0;
   },
 
+  isObjectVisible(obj) {
+    let curr = obj;
+    while (curr) {
+      if (!curr.visible) return false;
+      curr = curr.parent;
+    }
+    return true;
+  },
+
   pickObject(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -286,8 +376,10 @@ const Renderer = {
 
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.interactables, false);
-    if (hits.length > 0) {
-      return hits[0].object.userData;
+    for (const hit of hits) {
+      if (this.isObjectVisible(hit.object)) {
+        return hit.object.userData;
+      }
     }
     return null;
   },
@@ -303,6 +395,17 @@ const Renderer = {
 
   draw(dt) {
     this.time += dt;
+
+    // Smooth camera pan when Zone 2 expands
+    if (Math.abs(this.lookX - this.targetLookX) > 0.01) {
+      this.lookX += (this.targetLookX - this.lookX) * Math.min(1, dt * 4);
+      this.updateCamera();
+    }
+
+    if (this.zone2Pop < 1) {
+      this.zone2Pop = Math.min(1, this.zone2Pop + dt * 3.5);
+      this.zone2.unlockedGroup.scale.set(1, this.zone2Pop, 1);
+    }
 
     // 1. Update 3D Coins & Particle Bursts
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -329,10 +432,33 @@ const Renderer = {
       p.mesh.scale.setScalar(scale);
     }
 
-    // 2. Animate Stations & Labels
+    // 2. Zone 2 Expand Floating Tag
+    if (!GameState.data.expansions.zone2) {
+      const exp = GAME_CONFIG.EXPANSIONS.zone2;
+      const cost = GameState.getExpansionCost("zone2");
+      const canAfford = GameState.data.cash >= cost;
+      const pos = this.projectToScreen(exp.x, 0.75, exp.z);
+      this.expandTagEl.style.display = "block";
+      this.expandTagEl.style.left = pos.x + "px";
+      this.expandTagEl.style.top = pos.y + "px";
+      this.expandTagEl.className = "world-tag tag-expand" + (canAfford ? "" : " cant-afford");
+      this.expandTagEl.textContent = `🏗️ EXPAND WING • $${GameState.formatCash(cost)}`;
+    } else {
+      this.expandTagEl.style.display = "none";
+    }
+
+    // 3. Stations & Labels
     GAME_CONFIG.STATIONS.forEach((cfg) => {
       const st = GameState.data.stations[cfg.id];
       const view = this.stationViews[cfg.id];
+      const zoneOpen = GameState.isStationZoneUnlocked(cfg.id);
+
+      if (!zoneOpen) {
+        view.tagEl.style.display = "none";
+        view.progWrap.style.display = "none";
+        return;
+      }
+
       const isOccupied = Boolean(Entities.occupiedStations[cfg.id]);
 
       if (view.popScale < 1) {
@@ -344,8 +470,8 @@ const Renderer = {
       if (st.unlocked && view.screenMat) {
         if (st.needsClean) {
           view.screenMat.color.setHex(Math.sin(this.time * 12) > 0 ? 0xff2e55 : 0x550011);
-        } else if (cfg.type === "rgb") {
-          const hue = ((this.time * 0.25) + cfg.id * 0.2) % 1;
+        } else if (cfg.type === "rgb" || cfg.type === "streamer") {
+          const hue = (this.time * 0.25 + cfg.id * 0.2) % 1;
           view.screenMat.color.setHSL(hue, 0.95, 0.6);
           if (view.rgbStripMat) view.rgbStripMat.color.setHSL((hue + 0.3) % 1, 0.95, 0.6);
         } else {
@@ -354,13 +480,14 @@ const Renderer = {
       }
 
       if (!st.unlocked) {
+        const unlockCost = GameState.getStationUnlockCost(cfg.id);
         const pos = this.projectToScreen(cfg.x, 0.55, cfg.z);
         view.tagEl.style.display = "block";
         view.tagEl.style.left = pos.x + "px";
         view.tagEl.style.top = pos.y + "px";
-        const canAfford = GameState.data.cash >= cfg.unlockCost;
+        const canAfford = GameState.data.cash >= unlockCost;
         view.tagEl.className = "world-tag tag-unlock" + (canAfford ? "" : " cant-afford");
-        view.tagEl.textContent = `🔓 $${GameState.formatCash(cfg.unlockCost)}`;
+        view.tagEl.textContent = `🔓 $${GameState.formatCash(unlockCost)}`;
         view.progWrap.style.display = "none";
       } else if (st.needsClean) {
         const pos = this.projectToScreen(cfg.x, 1.9, cfg.z);
@@ -390,20 +517,62 @@ const Renderer = {
       }
     });
 
-    // 3. Counter Check-In Alert Tag
-    const frontWaiting = Entities.customers.some(
+    // 4. Front Counter Customer 15-Second Patience Timer & Check-In Alert
+    const frontCustomer = Entities.customers.find(
       (c) => c.state === "waiting_counter" && c.queueIndex === 0
     );
-    if (frontWaiting && GameState.data.staff.cashier === 0) {
-      const pos = this.projectToScreen(GAME_CONFIG.COUNTER.x, 1.95, GAME_CONFIG.COUNTER.z);
-      this.counterTagEl.style.display = "block";
-      this.counterTagEl.style.left = pos.x + "px";
-      this.counterTagEl.style.top = pos.y + "px";
+
+    if (frontCustomer) {
+      const pPos = this.projectToScreen(frontCustomer.x, 1.75, frontCustomer.z);
+      const pct = Math.max(0, (frontCustomer.patience / frontCustomer.maxPatience) * 100);
+      const secs = Math.max(1, Math.ceil(frontCustomer.patience));
+      this.patienceWrapEl.style.display = "flex";
+      this.patienceWrapEl.style.left = pPos.x + "px";
+      this.patienceWrapEl.style.top = pPos.y + "px";
+      this.patienceTextEl.textContent = `⏱️ ${secs}s`;
+      this.patienceFillEl.style.width = pct + "%";
+      this.patienceFillEl.className =
+        "patience-fill" + (secs <= 5 ? " danger" : secs <= 9 ? " warn" : "");
+
+      if (GameState.data.staff.cashier === 0) {
+        const cPos = this.projectToScreen(GAME_CONFIG.COUNTER.x, 1.95, GAME_CONFIG.COUNTER.z);
+        this.counterTagEl.style.display = "block";
+        this.counterTagEl.style.left = cPos.x + "px";
+        this.counterTagEl.style.top = cPos.y + "px";
+      } else {
+        this.counterTagEl.style.display = "none";
+      }
     } else {
+      this.patienceWrapEl.style.display = "none";
       this.counterTagEl.style.display = "none";
     }
 
-    // 4. Sync Technician Mesh
+    // 5. Sync Outside VIP Mesh & Floating Tap Button
+    const vip = Entities.outsideVip;
+    if (vip) {
+      this.outsideVipMesh.visible = true;
+      const bob =
+        vip.state === "waiting_outside"
+          ? Math.abs(Math.sin(vip.walkPhase)) * 0.08
+          : Math.abs(Math.sin(vip.walkPhase)) * 0.14;
+      this.outsideVipMesh.position.set(vip.x, -0.18 + bob, vip.z);
+      this.outsideVipMesh.rotation.y = vip.rotY;
+
+      if (vip.state === "waiting_outside") {
+        const vPos = this.projectToScreen(vip.x, 1.7, vip.z);
+        this.vipTagEl.style.display = "block";
+        this.vipTagEl.style.left = vPos.x + "px";
+        this.vipTagEl.style.top = vPos.y + "px";
+        this.vipTagEl.textContent = `👑 VIP +$${GameState.formatCash(GameState.getVipAdReward())} • TAP`;
+      } else {
+        this.vipTagEl.style.display = "none";
+      }
+    } else {
+      this.outsideVipMesh.visible = false;
+      this.vipTagEl.style.display = "none";
+    }
+
+    // 6. Sync Technician
     if (this.techMesh.visible) {
       const t = Entities.technician;
       const bob = t.isMoving ? Math.abs(Math.sin(t.walkPhase)) * 0.14 : 0;
@@ -411,15 +580,13 @@ const Renderer = {
       this.techMesh.rotation.y = t.rotY;
     }
 
-    // 5. Sync Customer Meshes & VIP Badges
+    // 7. Sync Regular Customer Meshes
     const activeIds = new Set();
-    const activeVipIds = new Set();
-
     Entities.customers.forEach((c) => {
       activeIds.add(c.id);
       let mesh = this.customerMeshes.get(c.id);
       if (!mesh) {
-        mesh = CafeModels.buildCharacter(c.color, false, c.isVip);
+        mesh = CafeModels.buildCharacter(c.color, false, false);
         this.scene.add(mesh);
         this.customerMeshes.set(c.id, mesh);
       }
@@ -434,21 +601,6 @@ const Renderer = {
 
       mesh.position.set(c.x, y, c.z);
       mesh.rotation.y = c.rotY;
-
-      if (c.isVip && c.state !== "leaving" && c.state !== "playing") {
-        activeVipIds.add(c.id);
-        let tag = this.vipDomMap.get(c.id);
-        if (!tag) {
-          tag = document.createElement("div");
-          tag.className = "world-tag tag-vip";
-          tag.textContent = "👑 VIP 3x";
-          this.overlay.appendChild(tag);
-          this.vipDomMap.set(c.id, tag);
-        }
-        const pos = this.projectToScreen(c.x, y + 1.65, c.z);
-        tag.style.left = pos.x + "px";
-        tag.style.top = pos.y + "px";
-      }
     });
 
     for (const [id, mesh] of this.customerMeshes.entries()) {
@@ -458,14 +610,7 @@ const Renderer = {
       }
     }
 
-    for (const [id, el] of this.vipDomMap.entries()) {
-      if (!activeVipIds.has(id)) {
-        el.remove();
-        this.vipDomMap.delete(id);
-      }
-    }
-
-    // 6. Sync Floating Popups
+    // 8. Sync Floating Popups
     const activeFloatIds = new Set();
     Entities.floatingTexts.forEach((ft) => {
       activeFloatIds.add(ft.id);

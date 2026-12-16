@@ -2,52 +2,93 @@ const CafeModels = {
   buildEnvironment(scene) {
     const env = new THREE.Group();
 
-    // Outer ground plaza (removes floating box look)
+    // Wide ground plaza accommodating Zone 1 + Zone 2 expansion
     const ground = new THREE.Mesh(
-      new THREE.BoxGeometry(26, 0.5, 26),
+      new THREE.BoxGeometry(36, 0.5, 28),
       new THREE.MeshStandardMaterial({ color: 0x1a2238, roughness: 0.9 })
     );
-    ground.position.set(1.2, -0.58, 1.5);
+    ground.position.set(3.2, -0.58, 1.5);
     ground.receiveShadow = true;
     env.add(ground);
 
-    // Grass strips around cafe
-    const grassMat = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.85 });
-    const grassFront = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.12, 16.5), grassMat);
-    grassFront.position.set(0.8, -0.32, 0.6);
-    grassFront.receiveShadow = true;
-    env.add(grassFront);
+    // Grass base
+    const grass = new THREE.Mesh(
+      new THREE.BoxGeometry(24, 0.12, 17),
+      new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.85 })
+    );
+    grass.position.set(3.2, -0.32, 0.5);
+    grass.receiveShadow = true;
+    env.add(grass);
 
-    // Concrete sidewalk along front & right entrance
+    // Concrete Sidewalks
     const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
-    const frontWalk = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.14, 2.2), walkMat);
-    frontWalk.position.set(0.9, -0.26, 7.2);
+    const frontWalk = new THREE.Mesh(new THREE.BoxGeometry(24, 0.14, 2.3), walkMat);
+    frontWalk.position.set(3.2, -0.26, 7.25);
     frontWalk.receiveShadow = true;
     env.add(frontWalk);
 
-    const rightWalk = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 14.4), walkMat);
-    rightWalk.position.set(6.75, -0.26, 1.1);
+    const rightWalk = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 15), walkMat);
+    rightWalk.position.set(13.4, -0.26, 1.1);
     rightWalk.receiveShadow = true;
     env.add(rightWalk);
 
-    // Asphalt road in front of the cafe
+    // Asphalt Road
     const road = new THREE.Mesh(
-      new THREE.BoxGeometry(26, 0.08, 3.8),
+      new THREE.BoxGeometry(36, 0.08, 3.8),
       new THREE.MeshStandardMaterial({ color: 0x1e2433, roughness: 0.9 })
     );
-    road.position.set(1.2, -0.32, 10.2);
+    road.position.set(3.2, -0.32, 10.3);
     road.receiveShadow = true;
     env.add(road);
 
-    // Yellow dashed road lane markings
+    // Yellow road lane stripes
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    for (let sx = -9; sx <= 11; sx += 2.6) {
+    for (let sx = -11; sx <= 17; sx += 2.6) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 0.14), stripeMat);
-      dash.position.set(sx, -0.27, 10.2);
+      dash.position.set(sx, -0.27, 10.3);
       env.add(dash);
     }
 
-    // Glowing Streetlamp on sidewalk
+    // Streetlamps
+    this.addStreetLamp(env, -4.2, 7.7);
+    this.addStreetLamp(env, 12.2, 7.7);
+
+    // Outdoor Neon Cafe Pylon Sign near entrance
+    const pylon = new THREE.Group();
+    const stand = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 2.7, 0.35),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+    );
+    stand.position.y = 1.35;
+    stand.castShadow = true;
+    pylon.add(stand);
+
+    [
+      { y: 2.35, c: 0x00f0ff },
+      { y: 1.95, c: 0xff2e97 },
+      { y: 1.55, c: 0x22ff88 }
+    ].forEach((b) => {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.12, 0.39),
+        new THREE.MeshBasicMaterial({ color: b.c })
+      );
+      bar.position.y = b.y;
+      pylon.add(bar);
+    });
+    pylon.position.set(2.2, -0.2, 7.4);
+    env.add(pylon);
+
+    // Outdoor Trees placed neatly around full expanded campus
+    this.addOutdoorTree(env, 13.8, -3.8);
+    this.addOutdoorTree(env, 13.8, 2.2);
+    this.addOutdoorTree(env, -6.9, 6.8);
+    this.addOutdoorTree(env, -6.9, -2.5);
+
+    scene.add(env);
+    return env;
+  },
+
+  addStreetLamp(parent, x, z) {
     const lamp = new THREE.Group();
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.6, 8), poleMat);
@@ -66,50 +107,8 @@ const CafeModels = {
     bulb.position.set(0, 3.45, 0.65);
     lamp.add(bulb);
 
-    lamp.position.set(-4.2, -0.2, 7.6);
-    env.add(lamp);
-
-    // Outdoor Neon Cafe Pylon Sign
-    const pylon = new THREE.Group();
-    const stand = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 2.7, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
-    );
-    stand.position.y = 1.35;
-    stand.castShadow = true;
-    pylon.add(stand);
-
-    const neonBar1 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.12, 0.39),
-      new THREE.MeshBasicMaterial({ color: 0x00f0ff })
-    );
-    neonBar1.position.y = 2.35;
-    pylon.add(neonBar1);
-
-    const neonBar2 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.12, 0.39),
-      new THREE.MeshBasicMaterial({ color: 0xff2e97 })
-    );
-    neonBar2.position.y = 1.95;
-    pylon.add(neonBar2);
-
-    const neonBar3 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.12, 0.39),
-      new THREE.MeshBasicMaterial({ color: 0x22ff88 })
-    );
-    neonBar3.position.y = 1.55;
-    pylon.add(neonBar3);
-
-    pylon.position.set(6.9, -0.2, 6.9);
-    env.add(pylon);
-
-    // Small Outdoor Trees
-    this.addOutdoorTree(env, 7.1, -3.5);
-    this.addOutdoorTree(env, 7.1, 1.8);
-    this.addOutdoorTree(env, -6.7, 6.9);
-
-    scene.add(env);
-    return env;
+    lamp.position.set(x, -0.2, z);
+    parent.add(lamp);
   },
 
   addOutdoorTree(parent, x, z) {
@@ -137,7 +136,6 @@ const CafeModels = {
   },
 
   buildCafeShell(scene) {
-    // Foundation slab
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(11.4, 0.6, 12.2),
       new THREE.MeshStandardMaterial({ color: 0x1e253e, roughness: 0.7 })
@@ -146,7 +144,6 @@ const CafeModels = {
     base.receiveShadow = true;
     scene.add(base);
 
-    // Checkerboard tiles
     const tileMatA = new THREE.MeshStandardMaterial({ color: 0x354063, roughness: 0.62 });
     const tileMatB = new THREE.MeshStandardMaterial({ color: 0x2b3452, roughness: 0.62 });
     const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
@@ -160,7 +157,6 @@ const CafeModels = {
       }
     }
 
-    // Center neon carpet runner
     const carpet = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 0.05, 6.2),
       new THREE.MeshStandardMaterial({ color: 0x232c4d, roughness: 0.85 })
@@ -176,7 +172,6 @@ const CafeModels = {
       scene.add(strip);
     });
 
-    // Cutaway Back & Left Walls
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x242d4a, roughness: 0.6 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.5 });
 
@@ -190,7 +185,6 @@ const CafeModels = {
     leftWall.receiveShadow = true;
     scene.add(leftWall);
 
-    // Baseboards along bottom of walls
     const boardMat = new THREE.MeshStandardMaterial({ color: 0x151b2e });
     const backBoard = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.22, 0.08), boardMat);
     backBoard.position.set(0, 0.11, -5.65);
@@ -200,7 +194,6 @@ const CafeModels = {
     leftBoard.position.set(-5.35, 0.11, 0);
     scene.add(leftBoard);
 
-    // Neon accent strips
     const backNeon = new THREE.Mesh(
       new THREE.BoxGeometry(11.0, 0.09, 0.08),
       new THREE.MeshBasicMaterial({ color: 0x00f0ff })
@@ -215,7 +208,6 @@ const CafeModels = {
     leftNeon.position.set(-5.34, 2.95, 0);
     scene.add(leftNeon);
 
-    // Wall Trim Caps
     const backCap = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.14, 0.42), trimMat);
     backCap.position.set(0, 3.25, -5.85);
     scene.add(backCap);
@@ -224,16 +216,13 @@ const CafeModels = {
     leftCap.position.set(-5.55, 3.25, 0);
     scene.add(leftCap);
 
-    // Framed Neon Gaming Posters on Walls
     this.addWallPoster(scene, -2.9, 1.85, -5.65, 0, 0xff2e97, 0x1d4ed8);
     this.addWallPoster(scene, 3.1, 1.85, -5.65, 0, 0x00f0ff, 0x7e22ce);
     this.addWallPoster(scene, -5.35, 1.85, -0.3, Math.PI / 2, 0x22ff88, 0x0f766e);
     this.addWallPoster(scene, -5.35, 1.85, 1.9, Math.PI / 2, 0xfacc15, 0xb91c1c);
 
-    // Glass Entrance Archway (Front-Right)
     this.addEntranceDoorway(scene, GAME_CONFIG.DOOR.x, 5.95);
 
-    // Welcome Mat
     const mat = new THREE.Mesh(
       new THREE.BoxGeometry(1.75, 0.06, 1.05),
       new THREE.MeshStandardMaterial({ color: 0x16c768, roughness: 0.7 })
@@ -242,16 +231,128 @@ const CafeModels = {
     mat.receiveShadow = true;
     scene.add(mat);
 
-    // Waiting Bench & Trash Bin inside cafe
     this.addWaitingBench(scene, 4.75, 2.3);
     this.addTrashBin(scene, -3.15, 3.7);
-
-    // Corner Potted Plants
     this.addPlant(scene, 4.8, -4.8);
     this.addPlant(scene, -4.6, 5.1);
   },
 
-  addWallPoster(scene, x, y, z, rotY, borderHex, artHex) {
+  // STEP 2: Zone 2 Expansion (Locked Construction Plot -> Expanded Pro Wing)
+  buildZone2(scene, interactables) {
+    const lockedGroup = new THREE.Group();
+    const unlockedGroup = new THREE.Group();
+
+    // --- 1. LOCKED CONSTRUCTION PLOT ---
+    const plotPad = new THREE.Mesh(
+      new THREE.BoxGeometry(6.3, 0.1, 11.8),
+      new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.25,
+        roughness: 0.7
+      })
+    );
+    plotPad.position.set(8.85, -0.18, 0);
+    lockedGroup.add(plotPad);
+
+    const wire = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 0.06, 11.9),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true })
+    );
+    wire.position.set(8.85, -0.12, 0);
+    lockedGroup.add(wire);
+
+    // Cute Orange Construction Cones on the locked lot
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6b00, roughness: 0.4 });
+    const coneBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    [
+      [6.4, -4.8],
+      [11.3, -4.8],
+      [6.4, 4.8],
+      [11.3, 4.8]
+    ].forEach(([cx, cz]) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 10), coneMat);
+      cone.position.set(cx, 0.15, cz);
+      cone.castShadow = true;
+      lockedGroup.add(cone);
+
+      const cb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.54), coneBaseMat);
+      cb.position.set(cx, -0.15, cz);
+      lockedGroup.add(cb);
+    });
+
+    // Generous Tap Hitbox to Expand Directly in 3D
+    const expandHit = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 2.5, 11.8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    expandHit.position.set(8.85, 1.0, 0);
+    expandHit.userData = { type: "expand", id: "zone2" };
+    lockedGroup.add(expandHit);
+    interactables.push(expandHit);
+
+    // --- 2. UNLOCKED ZONE 2 PRO STREAMING & ESPORTS WING ---
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(6.7, 0.6, 12.2),
+      new THREE.MeshStandardMaterial({ color: 0x1e253e, roughness: 0.7 })
+    );
+    slab.position.set(9.0, -0.31, 0);
+    slab.receiveShadow = true;
+    unlockedGroup.add(slab);
+
+    // Pro Dark-Purple & Indigo Checkerboard Tiles
+    const z2MatA = new THREE.MeshStandardMaterial({ color: 0x3b2f63, roughness: 0.6 });
+    const z2MatB = new THREE.MeshStandardMaterial({ color: 0x2d244d, roughness: 0.6 });
+    const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
+
+    for (let ix = 5; ix <= 10; ix++) {
+      for (let iz = -5; iz <= 5; iz++) {
+        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? z2MatA : z2MatB);
+        tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
+        tile.receiveShadow = true;
+        unlockedGroup.add(tile);
+      }
+    }
+
+    // Golden/Pink VIP Floor Trim separating Zone 1 & Zone 2
+    const dividerStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.06, 11.6),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    dividerStrip.position.set(5.45, 0.02, 0);
+    unlockedGroup.add(dividerStrip);
+
+    // Extended Back Wall + Gold/Pink Neon Strip
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x242d4a, roughness: 0.6 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.5 });
+
+    const backWall2 = new THREE.Mesh(new THREE.BoxGeometry(6.7, 3.2, 0.35), wallMat);
+    backWall2.position.set(9.0, 1.6, -5.85);
+    backWall2.receiveShadow = true;
+    unlockedGroup.add(backWall2);
+
+    const backCap2 = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 0.42), trimMat);
+    backCap2.position.set(9.0, 3.25, -5.85);
+    unlockedGroup.add(backCap2);
+
+    const backNeon2 = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 0.09, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    backNeon2.position.set(9.0, 2.95, -5.64);
+    unlockedGroup.add(backNeon2);
+
+    // Championship Poster & Trophy Display on Zone 2 Back Wall
+    this.addWallPoster(unlockedGroup, 8.4, 1.9, -5.65, 0, 0xfacc15, 0x9333ea);
+    this.addPlant(unlockedGroup, 11.6, -4.8);
+    this.addPlant(unlockedGroup, 11.6, 4.9);
+
+    scene.add(lockedGroup);
+    scene.add(unlockedGroup);
+    return { lockedGroup, unlockedGroup };
+  },
+
+  addWallPoster(parent, x, y, z, rotY, borderHex, artHex) {
     const g = new THREE.Group();
     const frame = new THREE.Mesh(
       new THREE.BoxGeometry(1.25, 0.9, 0.05),
@@ -265,7 +366,6 @@ const CafeModels = {
     );
     g.add(art);
 
-    // Minimalist graphic shape inside poster
     const icon = new THREE.Mesh(
       new THREE.BoxGeometry(0.45, 0.28, 0.07),
       new THREE.MeshBasicMaterial({ color: 0xffffff })
@@ -274,7 +374,7 @@ const CafeModels = {
 
     g.position.set(x, y, z);
     g.rotation.y = rotY;
-    scene.add(g);
+    parent.add(g);
   },
 
   addEntranceDoorway(scene, x, z) {
@@ -287,7 +387,6 @@ const CafeModels = {
       roughness: 0.1
     });
 
-    // Left & Right Door Posts
     [-1.05, 1.05].forEach((px) => {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.18), frameMat);
       post.position.set(px, 1.2, 0);
@@ -295,13 +394,11 @@ const CafeModels = {
       g.add(post);
     });
 
-    // Top Header Beam
     const header = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.24, 0.24), frameMat);
     header.position.set(0, 2.45, 0);
     header.castShadow = true;
     g.add(header);
 
-    // Glowing Green OPEN Neon Bar above doorway
     const openGlow = new THREE.Mesh(
       new THREE.BoxGeometry(1.2, 0.14, 0.08),
       new THREE.MeshBasicMaterial({ color: 0x22ff88 })
@@ -309,7 +406,6 @@ const CafeModels = {
     openGlow.position.set(0, 2.68, 0.1);
     g.add(openGlow);
 
-    // Open Sliding Glass Side Panels
     [-0.78, 0.78].forEach((gx) => {
       const pane = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.25, 0.05), glassMat);
       pane.position.set(gx, 1.15, 0);
@@ -363,7 +459,7 @@ const CafeModels = {
     scene.add(g);
   },
 
-  addPlant(scene, x, z) {
+  addPlant(parent, x, z) {
     const group = new THREE.Group();
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.32, 0.24, 0.45, 10),
@@ -382,7 +478,7 @@ const CafeModels = {
     group.add(bush);
 
     group.position.set(x, 0, z);
-    scene.add(group);
+    parent.add(group);
   },
 
   buildCounter(scene, interactables) {
@@ -413,7 +509,6 @@ const CafeModels = {
     neon.position.set(0, 0.55, 0.48);
     group.add(neon);
 
-    // Billing Monitor + Stand + Mini Keyboard + Cash Register
     const stand = new THREE.Mesh(
       new THREE.BoxGeometry(0.1, 0.2, 0.1),
       new THREE.MeshStandardMaterial({ color: 0x0f172a })
@@ -469,39 +564,30 @@ const CafeModels = {
     let screenMat = null;
     let rgbStripMat = null;
 
-    if (cfg.type === "pc" || cfg.type === "rgb") {
-      const isRgb = cfg.type === "rgb";
-      const deskColor = isRgb ? 0x1e1b4b : 0xf8fafc;
+    if (cfg.type === "pc" || cfg.type === "rgb" || cfg.type === "streamer" || cfg.type === "esports") {
+      const isPro = cfg.type !== "pc";
+      const deskColor =
+        cfg.type === "esports" ? 0x111827 : cfg.type === "streamer" ? 0x2e1065 : cfg.type === "rgb" ? 0x1e1b4b : 0xf8fafc;
       const legMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
 
-      // Tabletop + Sleek Metal Legs
       const tabletop = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 0.1, 0.96),
-        new THREE.MeshStandardMaterial({ color: deskColor, roughness: 0.4 })
+        new THREE.BoxGeometry(1.95, 0.1, 0.96),
+        new THREE.MeshStandardMaterial({ color: deskColor, roughness: 0.38 })
       );
       tabletop.position.set(0, 0.74, -0.2);
       tabletop.castShadow = true;
       tabletop.receiveShadow = true;
       unlockedGroup.add(tabletop);
 
-      [-0.86, 0.86].forEach((lx) => {
+      [-0.88, 0.88].forEach((lx) => {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.84), legMat);
         leg.position.set(lx, 0.36, -0.2);
         leg.castShadow = true;
         unlockedGroup.add(leg);
       });
 
-      // Back modesty panel
-      const backPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(1.72, 0.48, 0.06),
-        new THREE.MeshStandardMaterial({ color: isRgb ? 0x16143a : 0xe2e8f0 })
-      );
-      backPanel.position.set(0, 0.46, -0.62);
-      unlockedGroup.add(backPanel);
-
-      // Extended Mousepad + Glowing Keyboard + Mouse
       const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 0.02, 0.38),
+        new THREE.BoxGeometry(0.98, 0.02, 0.38),
         new THREE.MeshStandardMaterial({ color: 0x0f172a })
       );
       pad.position.set(-0.12, 0.8, 0.02);
@@ -509,21 +595,20 @@ const CafeModels = {
 
       const kb = new THREE.Mesh(
         new THREE.BoxGeometry(0.5, 0.04, 0.18),
-        new THREE.MeshBasicMaterial({ color: isRgb ? 0xff2e97 : 0x38bdf8 })
+        new THREE.MeshBasicMaterial({ color: cfg.color })
       );
       kb.position.set(-0.22, 0.82, 0.03);
       unlockedGroup.add(kb);
 
       const mouse = new THREE.Mesh(
         new THREE.BoxGeometry(0.1, 0.04, 0.15),
-        new THREE.MeshBasicMaterial({ color: isRgb ? 0x00f0ff : 0xffffff })
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
       );
       mouse.position.set(0.22, 0.82, 0.04);
       unlockedGroup.add(mouse);
 
-      // Monitor(s) with Stand
       screenMat = new THREE.MeshBasicMaterial({ color: cfg.color });
-      const monCount = isRgb ? 2 : 1;
+      const monCount = isPro ? 2 : 1;
       for (let m = 0; m < monCount; m++) {
         const mx = monCount === 2 ? (m === 0 ? -0.42 : 0.24) : -0.14;
         const mStand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), legMat);
@@ -552,8 +637,7 @@ const CafeModels = {
       tower.castShadow = true;
       unlockedGroup.add(tower);
 
-      const fanColor = isRgb ? 0xc084fc : 0x38bdf8;
-      rgbStripMat = new THREE.MeshBasicMaterial({ color: fanColor });
+      rgbStripMat = new THREE.MeshBasicMaterial({ color: cfg.color });
       [0.92, 1.08, 1.24].forEach((fy) => {
         const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10), rgbStripMat);
         fan.rotation.x = Math.PI / 2;
@@ -561,19 +645,101 @@ const CafeModels = {
         unlockedGroup.add(fan);
       });
 
-      if (isRgb) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.05), rgbStripMat);
+      if (isPro) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.06, 0.05), rgbStripMat);
         strip.position.set(0, 0.76, 0.29);
         unlockedGroup.add(strip);
       }
 
-      // Detailed Racing Gaming Chair
-      const chairColor = isRgb ? 0xff2e97 : 0x2596ff;
+      // Extra Detail: Glowing Ring Light + Studio Mic for Streamer Rigs
+      if (cfg.type === "streamer") {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6), legMat);
+        pole.position.set(-0.78, 1.15, -0.45);
+        unlockedGroup.add(pole);
+
+        const ringLight = new THREE.Mesh(
+          new THREE.TorusGeometry(0.22, 0.035, 8, 20),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        ringLight.position.set(-0.78, 1.62, -0.45);
+        unlockedGroup.add(ringLight);
+      }
+
+      // Extra Detail: Glowing Golden Canopy Arch for Esports Pro Pod
+      if (cfg.type === "esports") {
+        const podBase = new THREE.Mesh(
+          new THREE.BoxGeometry(2.35, 0.08, 2.35),
+          new THREE.MeshStandardMaterial({ color: 0x1e1b4b })
+        );
+        podBase.position.set(0, 0.04, 0.35);
+        unlockedGroup.add(podBase);
+
+        const goldFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 0.1, 0.1),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        goldFrame.position.set(0, 2.05, -0.58);
+        unlockedGroup.add(goldFrame);
+
+        [-1.05, 1.05].forEach((px) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.05, 0.12), legMat);
+          pillar.position.set(px, 1.02, -0.58);
+          pillar.castShadow = true;
+          unlockedGroup.add(pillar);
+        });
+      }
+
+      const chairColor =
+        cfg.type === "esports" ? 0xfacc15 : cfg.type === "streamer" ? 0x00f0ff : cfg.type === "rgb" ? 0xff2e97 : 0x2596ff;
       const chair = this.createGamingChair(chairColor);
       chair.position.set(0, 0, 1.12);
       unlockedGroup.add(chair);
+    } else if (cfg.type === "racing") {
+      // Racing Simulator Cockpit!
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.18, 2.1),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5 })
+      );
+      chassis.position.set(0, 0.1, 0.15);
+      chassis.castShadow = true;
+      unlockedGroup.add(chassis);
+
+      // Neon Red Underglow Strip
+      rgbStripMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 2.15), rgbStripMat);
+      glow.position.set(0, 0.04, 0.15);
+      unlockedGroup.add(glow);
+
+      // Triple Racing Monitors
+      screenMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
+      [-0.58, 0, 0.58].forEach((mx, idx) => {
+        const bezel = new THREE.Mesh(
+          new THREE.BoxGeometry(0.56, 0.44, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        bezel.position.set(mx, 1.05, idx === 1 ? -0.68 : -0.55);
+        bezel.rotation.y = idx === 0 ? 0.45 : idx === 2 ? -0.45 : 0;
+        unlockedGroup.add(bezel);
+
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.36), screenMat);
+        scr.position.set(mx, 1.05, idx === 1 ? -0.64 : -0.51);
+        scr.rotation.y = idx === 0 ? 0.45 : idx === 2 ? -0.45 : 0;
+        unlockedGroup.add(scr);
+      });
+
+      // Steering Wheel Column
+      const wheel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.18, 0.035, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      );
+      wheel.position.set(0, 0.78, -0.2);
+      unlockedGroup.add(wheel);
+
+      // Bucket Racing Seat
+      const seat = this.createGamingChair(0xff4757);
+      seat.position.set(0, 0.1, 0.45);
+      unlockedGroup.add(seat);
     } else if (cfg.type === "ps5") {
-      // Modern TV Console + Soundbar + Big Screen + PS5 + Coffee Table + Sofa
       const stand = new THREE.Mesh(
         new THREE.BoxGeometry(2.05, 0.52, 0.65),
         new THREE.MeshStandardMaterial({ color: 0x1e293b })
@@ -595,14 +761,6 @@ const CafeModels = {
       tvScreen.position.set(0, 1.15, -0.4);
       unlockedGroup.add(tvScreen);
 
-      const soundbar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 0.1, 0.14),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a })
-      );
-      soundbar.position.set(-0.1, 0.58, -0.2);
-      unlockedGroup.add(soundbar);
-
-      // PS5 Console with Blue LED Glow
       const ps5 = new THREE.Mesh(
         new THREE.BoxGeometry(0.15, 0.44, 0.28),
         new THREE.MeshStandardMaterial({ color: 0xffffff })
@@ -617,7 +775,6 @@ const CafeModels = {
       psLed.position.set(0.82, 0.74, -0.3);
       unlockedGroup.add(psLed);
 
-      // Small Coffee Table + 2 Gamepads
       const cTable = new THREE.Mesh(
         new THREE.BoxGeometry(0.95, 0.28, 0.45),
         new THREE.MeshStandardMaterial({ color: 0x334155 })
@@ -626,16 +783,6 @@ const CafeModels = {
       cTable.castShadow = true;
       unlockedGroup.add(cTable);
 
-      [-0.22, 0.22].forEach((gx) => {
-        const pad = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.05, 0.12),
-          new THREE.MeshStandardMaterial({ color: 0xf8fafc })
-        );
-        pad.position.set(gx, 0.31, 0.5);
-        unlockedGroup.add(pad);
-      });
-
-      // Plush Sofa with Armrests & Cushions
       const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.75 });
       const seat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.38, 0.85), sofaMat);
       seat.position.set(0, 0.19, 1.42);
@@ -654,7 +801,6 @@ const CafeModels = {
         unlockedGroup.add(arm);
       });
     } else if (cfg.type === "vr") {
-      // Futuristic Glowing VR Arena Platform + Sensor Pillars
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.18, 1.28, 0.16, 22),
         new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.35 })
@@ -677,7 +823,6 @@ const CafeModels = {
       arch.castShadow = true;
       unlockedGroup.add(arch);
 
-      // Tracking sensor pods at sides
       [-1.12, 1.12].forEach((px) => {
         const pod = new THREE.Mesh(
           new THREE.BoxGeometry(0.16, 0.24, 0.16),
@@ -709,7 +854,6 @@ const CafeModels = {
     cushion.position.y = 0.43;
     g.add(cushion);
 
-    // High Racing Backrest + Headrest Pillow
     const back = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.78, 0.12), mat);
     back.position.set(0, 0.78, 0.24);
     back.castShadow = true;
@@ -719,7 +863,6 @@ const CafeModels = {
     pillow.position.set(0, 1.02, 0.2);
     g.add(pillow);
 
-    // Armrests
     [-0.31, 0.31].forEach((ax) => {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.36), dark);
       arm.position.set(ax, 0.5, 0.02);
@@ -730,7 +873,6 @@ const CafeModels = {
   },
 
   buildUpgradeProps(scene) {
-    // 1. Detailed Split AC Unit
     const propAC = new THREE.Group();
     const acBody = new THREE.Mesh(
       new THREE.BoxGeometry(1.75, 0.48, 0.38),
@@ -752,11 +894,9 @@ const CafeModels = {
     );
     acTemp.position.set(0.56, 0.08, 0.19);
     propAC.add(acTemp);
-
     propAC.position.set(0.4, 2.35, -5.5);
     scene.add(propAC);
 
-    // 2. Fiber Wi-Fi Router with Antennas
     const propWifi = new THREE.Group();
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.18, 0.62),
@@ -782,7 +922,6 @@ const CafeModels = {
     propWifi.position.set(-5.25, 2.0, -2.7);
     scene.add(propWifi);
 
-    // 3. Detailed Energy Drinks Vending Machine
     const propVending = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 1.98, 1.18),
@@ -799,7 +938,6 @@ const CafeModels = {
     glass.position.set(0.46, 1.24, 0);
     propVending.add(glass);
 
-    // Colorful Energy Drink Cans inside vending display
     const canColors = [0x00f0ff, 0x22ff88, 0xfacc15];
     for (let row = 0; row < 3; row++) {
       for (let col = -1; col <= 1; col++) {
@@ -828,20 +966,18 @@ const CafeModels = {
   buildCharacter(shirtColor, isStaff = false, isVip = false) {
     const group = new THREE.Group();
 
-    // Torso
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(0.26, 0.31, 0.58, 12),
       new THREE.MeshStandardMaterial({
         color: shirtColor,
         roughness: isVip ? 0.28 : 0.55,
-        metalness: isVip ? 0.4 : 0
+        metalness: isVip ? 0.45 : 0
       })
     );
     body.position.y = 0.46;
     body.castShadow = true;
     group.add(body);
 
-    // Arms
     const armMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.55 });
     [-0.31, 0.31].forEach((ax) => {
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.36, 8), armMat);
@@ -850,7 +986,6 @@ const CafeModels = {
       group.add(arm);
     });
 
-    // Legs + Sneakers
     const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
     const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
     [-0.11, 0.11].forEach((lx) => {
@@ -863,7 +998,6 @@ const CafeModels = {
       group.add(shoe);
     });
 
-    // Head
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.28, 14, 14),
       new THREE.MeshStandardMaterial({ color: 0xffd5b0, roughness: 0.6 })
@@ -872,7 +1006,6 @@ const CafeModels = {
     head.castShadow = true;
     group.add(head);
 
-    // Gaming Headset + Glowing Earcups
     const band = new THREE.Mesh(
       new THREE.TorusGeometry(0.27, 0.045, 8, 16, Math.PI),
       new THREE.MeshStandardMaterial({ color: isStaff || isVip ? 0xfacc15 : 0x0f172a })
@@ -891,7 +1024,7 @@ const CafeModels = {
 
     if (isVip) {
       const crown = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.19, 0.14, 0.16, 6),
+        new THREE.CylinderGeometry(0.2, 0.15, 0.18, 6),
         new THREE.MeshStandardMaterial({
           color: 0xffd700,
           emissive: 0x775500,
@@ -899,11 +1032,11 @@ const CafeModels = {
           roughness: 0.2
         })
       );
-      crown.position.y = 1.32;
+      crown.position.y = 1.34;
       group.add(crown);
 
       const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(0.45, 0.04, 8, 24),
+        new THREE.TorusGeometry(0.52, 0.05, 8, 24),
         new THREE.MeshBasicMaterial({ color: 0xffd700 })
       );
       halo.rotation.x = Math.PI / 2;

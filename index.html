@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Gaming Cafe Tycoon 3D</title>
   <link rel="stylesheet" href="css/style.css" />
-  <!-- Three.js 3D Engine (Free CDN) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -13,7 +12,6 @@
     <!-- Full-Screen 3D World -->
     <div id="stage-wrap">
       <canvas id="game-canvas"></canvas>
-      <!-- Crisp 2D Floating Labels synced to 3D objects -->
       <div id="world-overlay"></div>
     </div>
 
@@ -25,8 +23,8 @@
       </div>
 
       <div class="cafe-pill">
-        <span class="dot"></span>
-        <span>GAMING CAFE 3D</span>
+        <span class="level-badge" id="level-display">LVL 1</span>
+        <span>GAMING CAFE</span>
       </div>
 
       <div class="hud-actions">
@@ -36,7 +34,7 @@
     </header>
 
     <!-- Floating Helper Pill -->
-    <div id="hint-toast">Tap Counter to check in • Drag to rotate view</div>
+    <div id="hint-toast">Counter timer: 15s • Tap VIP outside for bonus • Drag to rotate</div>
 
     <!-- Floating Bottom Action Bar -->
     <nav class="bottom-dock">
@@ -51,8 +49,8 @@
         <span class="badge-dot" id="dot-staff"></span>
       </button>
       <button class="dock-btn" data-tab="cafe">
-        <span class="dock-icon">⚡</span>
-        <span class="dock-label">Upgrades</span>
+        <span class="dock-icon">🏗️</span>
+        <span class="dock-label">Expand</span>
         <span class="badge-dot" id="dot-cafe"></span>
       </button>
     </nav>
@@ -65,6 +63,18 @@
       </div>
       <div id="shop-list" class="shop-list"></div>
     </section>
+
+    <!-- VIP Ad Offer Modal (AdMob Slot Ready for Final Step) -->
+    <div id="vip-modal" class="modal-backdrop hidden">
+      <div class="vip-card">
+        <div class="vip-crown">👑</div>
+        <h3>VIP Sponsor Outside!</h3>
+        <p id="vip-desc">Watch a short ad to collect instant VIP cash bonus.</p>
+        <div class="vip-reward-box" id="vip-reward-amount">+$150</div>
+        <button id="vip-claim-btn" class="vip-ad-btn">🎬 Watch Ad &amp; Claim (Test Mode)</button>
+        <button id="vip-close-btn" class="vip-skip-btn">Maybe Later</button>
+      </div>
+    </div>
   </div>
 
   <!-- Game Scripts -->

@@ -14,7 +14,6 @@
     Renderer.init(canvas);
     UI.init();
 
-    // Pointer handling: Tap to interact, Drag to smoothly rotate 3D camera
     canvas.addEventListener("pointerdown", (e) => {
       SoundFX.unlock();
       isDragging = true;
@@ -47,6 +46,10 @@
           Entities.checkInFrontCustomer(true);
         } else if (hit.type === "station") {
           handleStationTap(hit.id);
+        } else if (hit.type === "expand") {
+          UI.buyZone2Expansion();
+        } else if (hit.type === "vip") {
+          UI.openVipModal();
         }
       }
     });
@@ -55,11 +58,15 @@
       isDragging = false;
     });
 
-    canvas.addEventListener("wheel", (e) => {
-      Renderer.zoomCamera(e.deltaY * 0.0007);
-    }, { passive: true });
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        Renderer.zoomCamera(e.deltaY * 0.0007);
+      },
+      { passive: true }
+    );
 
-    // Strict No Offline Earning
+    // Strict No Offline Earning: pause simulation completely when hidden
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         GameState.save();
@@ -73,11 +80,13 @@
   }
 
   function handleStationTap(stationId) {
+    if (!GameState.isStationZoneUnlocked(stationId)) return;
     const cfg = GAME_CONFIG.STATIONS[stationId];
     const st = GameState.data.stations[stationId];
 
     if (!st.unlocked) {
-      if (GameState.spendCash(cfg.unlockCost)) {
+      const unlockCost = GameState.getStationUnlockCost(stationId);
+      if (GameState.spendCash(unlockCost)) {
         st.unlocked = true;
         SoundFX.playUnlock();
         Renderer.syncUpgrades();
@@ -87,7 +96,7 @@
         UI.renderAll();
       } else {
         SoundFX.playError();
-        Entities.addFloatingText(cfg.x, cfg.z, `Need $${GameState.formatCash(cfg.unlockCost)}`, "#ffd166");
+        Entities.addFloatingText(cfg.x, cfg.z, `Need $${GameState.formatCash(unlockCost)}`, "#ffd166");
       }
       return;
     }
