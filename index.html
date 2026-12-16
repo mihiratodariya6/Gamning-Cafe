@@ -45,16 +45,32 @@
       <div id="mission-reward" class="mission-reward">+$120</div>
     </div>
 
-    <!-- Esports Rush 2x Button -->
+    <!-- STEP 5: Left-Side Voluntary Rewarded Ad Boosts -->
+    <div class="ad-dock-left">
+      <button id="ad-boost-btn" class="ad-pill boost-pill">
+        <span class="ad-tag">AD</span>
+        <span id="ad-boost-label">⚡ 2X CASH (3m)</span>
+      </button>
+      <button id="ad-cash-btn" class="ad-pill cash-ad-pill">
+        <span class="ad-tag">AD</span>
+        <span id="ad-cash-label">🎁 FREE $150</span>
+      </button>
+      <button id="ad-rush-btn" class="ad-pill rush-ad-pill">
+        <span class="ad-tag">AD</span>
+        <span id="ad-rush-label">🔥 FREE RUSH</span>
+      </button>
+    </div>
+
+    <!-- Right-Side Esports Rush 2x Button -->
     <button id="rush-btn" class="rush-btn" disabled>
       <div id="rush-fill" class="rush-fill"></div>
       <span id="rush-label">🔥 HYPE 0%</span>
     </button>
 
     <!-- Floating Helper Pill -->
-    <div id="hint-toast">Tap PCs to upgrade parts • Unlock new Cafes in Map</div>
+    <div id="hint-toast">Slide to pan • Pinch to zoom • Watch AD for 2X Cash!</div>
 
-    <!-- Floating Bottom Action Bar (4 Buttons) -->
+    <!-- Floating Bottom Action Bar -->
     <nav class="bottom-dock">
       <button class="dock-btn" data-tab="stations">
         <span class="dock-icon">🖥️</span>
@@ -103,7 +119,7 @@
       <div id="st-parts-list" class="shop-list"></div>
     </section>
 
-    <!-- STEP 4: Multi-Cafe World Map Modal -->
+    <!-- Multi-Cafe World Map Modal -->
     <div id="world-map-modal" class="modal-backdrop hidden">
       <div class="map-card">
         <div class="map-header">
@@ -122,10 +138,23 @@
       <div class="vip-card">
         <div class="vip-crown">👑</div>
         <h3>VIP Sponsor Outside!</h3>
-        <p id="vip-desc">Watch a short ad to collect instant VIP cash bonus.</p>
+        <p id="vip-desc">Watch a short video ad to collect instant VIP bonus cash!</p>
         <div class="vip-reward-box" id="vip-reward-amount">+$150</div>
-        <button id="vip-claim-btn" class="vip-ad-btn">🎬 Watch Ad &amp; Claim (Test Mode)</button>
+        <button id="vip-claim-btn" class="vip-ad-btn">🎬 Watch Ad &amp; Claim</button>
         <button id="vip-close-btn" class="vip-skip-btn">Maybe Later</button>
+      </div>
+    </div>
+
+    <!-- Browser Test Mode Ad Simulator Overlay (Auto-skipped on Real Android AdMob) -->
+    <div id="ad-sim-modal" class="modal-backdrop hidden">
+      <div class="ad-sim-card">
+        <div class="ad-sim-badge">TEST REWARDED AD</div>
+        <div class="ad-sim-icon">🎬</div>
+        <h3 id="ad-sim-title">2X Cash Boost</h3>
+        <p id="ad-sim-timer">Reward in 3s...</p>
+        <div class="ad-sim-progress">
+          <div id="ad-sim-bar" class="ad-sim-bar"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -134,6 +163,7 @@
   <script src="js/config.js"></script>
   <script src="js/state.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/ads.js"></script>
   <script src="js/entities.js"></script>
   <script src="js/props.js"></script>
   <script src="js/renderer.js"></script>

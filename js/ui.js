@@ -24,6 +24,13 @@ const UI = {
   rushBtnEl: null,
   rushFillEl: null,
   rushLabelEl: null,
+
+  adBoostBtn: null,
+  adBoostLabel: null,
+  adCashBtn: null,
+  adCashLabel: null,
+  adRushBtn: null,
+  adRushLabel: null,
   lastWidgetHash: "",
 
   TITLES: {
@@ -33,6 +40,8 @@ const UI = {
   },
 
   init() {
+    AdsManager.init();
+
     this.cashEl = document.getElementById("cash-display");
     this.cafeNameEl = document.getElementById("cafe-name-display");
     this.drawerEl = document.getElementById("shop-drawer");
@@ -57,6 +66,13 @@ const UI = {
     this.rushFillEl = document.getElementById("rush-fill");
     this.rushLabelEl = document.getElementById("rush-label");
 
+    this.adBoostBtn = document.getElementById("ad-boost-btn");
+    this.adBoostLabel = document.getElementById("ad-boost-label");
+    this.adCashBtn = document.getElementById("ad-cash-btn");
+    this.adCashLabel = document.getElementById("ad-cash-label");
+    this.adRushBtn = document.getElementById("ad-rush-btn");
+    this.adRushLabel = document.getElementById("ad-rush-label");
+
     this.soundBtn = document.getElementById("sound-btn");
     this.vipModalEl = document.getElementById("vip-modal");
     this.vipRewardEl = document.getElementById("vip-reward-amount");
@@ -66,6 +82,34 @@ const UI = {
       SoundFX.unlock();
       const muted = SoundFX.toggleMute();
       this.soundBtn.textContent = muted ? "🔇" : "🔊";
+    });
+
+    // STEP 5: Left-Side Voluntary Ad Buttons
+    this.adBoostBtn.addEventListener("click", () => {
+      SoundFX.unlock();
+      AdsManager.showRewarded("⚡ 2X Cash Boost (+3 Min)", () => {
+        Entities.activateAdBoost();
+        this.updateLiveWidgets(true);
+      });
+    });
+
+    this.adCashBtn.addEventListener("click", () => {
+      SoundFX.unlock();
+      if (Entities.freeCashCooldown > 0) return;
+      const amt = Entities.getFreeCashAmount();
+      AdsManager.showRewarded(`🎁 Free $${GameState.formatCash(amt)} Cash`, () => {
+        Entities.claimFreeCashAd();
+        this.renderAll();
+      });
+    });
+
+    this.adRushBtn.addEventListener("click", () => {
+      SoundFX.unlock();
+      if (Entities.isRushActive()) return;
+      AdsManager.showRewarded("🔥 Instant Esports Rush 2X", () => {
+        Entities.activateRush(true);
+        this.updateLiveWidgets(true);
+      });
     });
 
     document.getElementById("map-dock-btn").addEventListener("click", () => {
@@ -93,7 +137,7 @@ const UI = {
 
     this.rushBtnEl.addEventListener("click", () => {
       SoundFX.unlock();
-      if (Entities.activateRush()) this.updateLiveWidgets(true);
+      if (Entities.activateRush(false)) this.updateLiveWidgets(true);
     });
 
     document.querySelectorAll(".dock-btn[data-tab]").forEach((btn) => {
@@ -112,10 +156,15 @@ const UI = {
     document.getElementById("close-drawer").addEventListener("click", () => this.closeDrawer());
     document.getElementById("close-station-sheet").addEventListener("click", () => this.closeStationSheet());
 
+    // VIP Sponsor Outside -> Real Rewarded Ad
     document.getElementById("vip-claim-btn").addEventListener("click", () => {
-      Entities.claimOutsideVipBonus();
+      SoundFX.unlock();
+      const reward = GameState.getVipAdReward();
       this.closeVipModal();
-      this.renderAll();
+      AdsManager.showRewarded(`👑 VIP Bonus +$${GameState.formatCash(reward)}`, () => {
+        Entities.claimOutsideVipBonus();
+        this.renderAll();
+      });
     });
 
     document.getElementById("vip-close-btn").addEventListener("click", () => this.closeVipModal());
@@ -126,7 +175,7 @@ const UI = {
         this.closeDrawer();
         this.closeWorldMap();
         GameState.reset();
-        Entities.reset();
+        Entities.reset(false);
         Renderer.syncUpgrades();
         Renderer.resetCameraView();
         this.renderAll();
@@ -134,6 +183,13 @@ const UI = {
     });
 
     this.renderAll();
+  },
+
+  formatMMSS(totalSeconds) {
+    const s = Math.max(0, Math.ceil(totalSeconds));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${rem < 10 ? "0" : ""}${rem}`;
   },
 
   openWorldMap() {
@@ -214,16 +270,18 @@ const UI = {
     }
 
     const cfg = GameState.getActiveCafeConfig();
-    Entities.reset();
+    Entities.reset(true); // Keep active 2X Ad Boost across cafes!
     Renderer.syncUpgrades();
     Renderer.resetCameraView();
     Renderer.spawnBurst(0.5, 0, "confetti", 32);
+
     if (isUnlock) {
       SoundFX.playRushStart();
       Entities.addFloatingText(0.5, 0, `${cfg.icon} ${cfg.shortName} OPEN!`, "#fde047");
     } else {
       SoundFX.playUnlock();
       Entities.addFloatingText(0.5, 0, `${cfg.icon} ${cfg.shortName}`, "#38bdf8");
+      AdsManager.showInterstitialIfReady();
     }
 
     this.closeWorldMap();
@@ -235,12 +293,16 @@ const UI = {
     const prog = Math.min(m.target, GameState.getMissionProgress(m));
     const ready = prog >= m.target;
     const rushSec = Math.ceil(Entities.rushTimer);
+    const boostSec = Math.ceil(Entities.adBoostTimer);
+    const cashCd = Math.ceil(Entities.freeCashCooldown);
+    const freeAmt = Entities.getFreeCashAmount();
     const hypePct = Math.floor(GameState.data.hype || 0);
 
-    const hash = `${GameState.root.activeCafeId}_${m.id}_${prog}_${ready}_${rushSec}_${hypePct}`;
+    const hash = `${GameState.root.activeCafeId}_${m.id}_${prog}_${ready}_${rushSec}_${boostSec}_${cashCd}_${freeAmt}_${hypePct}`;
     if (!force && hash === this.lastWidgetHash) return;
     this.lastWidgetHash = hash;
 
+    // 1. Mission Bar
     this.missionTitleEl.textContent = m.title;
     this.missionProgEl.textContent = ready ? "Completed! Tap to Claim" : `${prog} / ${m.target}`;
     this.missionRewardEl.textContent = ready
@@ -248,12 +310,13 @@ const UI = {
       : `+$${GameState.formatCash(m.reward)}`;
     this.missionBarEl.classList.toggle("claimable", ready);
 
+    // 2. Right Esports Rush Button
     if (rushSec > 0) {
       const pct = (Entities.rushTimer / GAME_CONFIG.RUSH.duration) * 100;
       this.rushBtnEl.disabled = true;
       this.rushBtnEl.className = "rush-btn active";
       this.rushFillEl.style.width = `${pct}%`;
-      this.rushLabelEl.textContent = `🔥 2X • ${rushSec}s`;
+      this.rushLabelEl.textContent = `🔥 ${Entities.getTotalCashMultiplier()}X • ${rushSec}s`;
     } else if (hypePct >= 100) {
       this.rushBtnEl.disabled = false;
       this.rushBtnEl.className = "rush-btn ready";
@@ -265,6 +328,26 @@ const UI = {
       this.rushFillEl.style.width = `${hypePct}%`;
       this.rushLabelEl.textContent = `🔥 HYPE ${hypePct}%`;
     }
+
+    // 3. Left Ad Boost Pills
+    if (boostSec > 0) {
+      this.adBoostBtn.className = "ad-pill boost-pill active-boost";
+      this.adBoostLabel.textContent = `⚡ 2X • ${this.formatMMSS(boostSec)}`;
+    } else {
+      this.adBoostBtn.className = "ad-pill boost-pill";
+      this.adBoostLabel.textContent = "⚡ 2X CASH (3m)";
+    }
+
+    if (cashCd > 0) {
+      this.adCashBtn.disabled = true;
+      this.adCashLabel.textContent = `🎁 Wait ${cashCd}s`;
+    } else {
+      this.adCashBtn.disabled = false;
+      this.adCashLabel.textContent = `🎁 +$${GameState.formatCash(freeAmt)}`;
+    }
+
+    this.adRushBtn.disabled = rushSec > 0;
+    this.adRushLabel.textContent = rushSec > 0 ? `🔥 ACTIVE ${rushSec}s` : "🔥 FREE RUSH";
   },
 
   openStationSheet(stationId) {
@@ -573,7 +656,6 @@ const UI = {
         );
       });
     } else if (this.activeTab === "cafe") {
-      // All 3 Land Expansions (Zone 2, Zone 3, Zone 4)
       ["zone2", "zone3", "zone4"].forEach((id) => {
         const exp = GAME_CONFIG.EXPANSIONS[id];
         const unlocked = Boolean(GameState.data.expansions[id]);

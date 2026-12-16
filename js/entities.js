@@ -9,6 +9,10 @@ const Entities = {
   cashierTimer: 0,
   rushTimer: 0,
 
+  // STEP 5: Voluntary Ad Boosts (Persist when switching Cafes!)
+  adBoostTimer: 0,
+  freeCashCooldown: 0,
+
   outsideVip: null,
   vipSpawnTimer: 16,
   vipModalOpen: false,
@@ -25,12 +29,16 @@ const Entities = {
 
   SHIRT_COLORS: [0xff4d6d, 0x00b4d8, 0xffb703, 0x8338ec, 0x06d6a0, 0xfb8500, 0xec4899],
 
-  reset() {
+  reset(keepAdTimers = false) {
     this.customers = [];
     this.floatingTexts = [];
     this.occupiedStations = {};
     this.snackBarOccupiedBy = null;
     this.rushTimer = 0;
+    if (!keepAdTimers) {
+      this.adBoostTimer = 0;
+      this.freeCashCooldown = 0;
+    }
     this.spawnTimer = 0.4;
     this.cashierTimer = 0;
     this.outsideVip = null;
@@ -51,8 +59,46 @@ const Entities = {
     return this.rushTimer > 0;
   },
 
-  activateRush() {
-    if (this.rushTimer > 0 || GameState.data.hype < 100) return false;
+  isAdBoostActive() {
+    return this.adBoostTimer > 0;
+  },
+
+  getTotalCashMultiplier() {
+    let mult = 1;
+    if (this.isRushActive()) mult *= GAME_CONFIG.RUSH.multiplier;
+    if (this.isAdBoostActive()) mult *= 2;
+    return mult;
+  },
+
+  activateAdBoost() {
+    // Adds 3 minutes (180s) of 2X Cash, stackable up to 9 minutes!
+    this.adBoostTimer = Math.min(540, this.adBoostTimer + 180);
+    SoundFX.playRushStart();
+    Renderer.spawnBurst(0.5, 0, "confetti", 28);
+    this.addFloatingText(0.5, 0, "⚡ 2X CASH ACTIVE (+3m)!", "#00f0ff");
+  },
+
+  getFreeCashAmount() {
+    return Math.round(GameState.getVipAdReward() * 1.15);
+  },
+
+  claimFreeCashAd() {
+    const reward = this.getFreeCashAmount();
+    GameState.addCash(reward);
+    GameState.save();
+    this.freeCashCooldown = 45;
+
+    SoundFX.playVipCoin();
+    Renderer.spawnCoins(0.5, 0, 14);
+    Renderer.spawnBurst(0.5, 0, "confetti", 20);
+    this.addFloatingText(0.5, 0, `🎁 +$${GameState.formatCash(reward)} FREE!`, "#fde047");
+    return reward;
+  },
+
+  activateRush(fromAd = false) {
+    if (this.rushTimer > 0) return false;
+    if (!fromAd && GameState.data.hype < 100) return false;
+
     GameState.data.hype = 0;
     GameState.data.stats.rushesUsed += 1;
     GameState.save();
@@ -60,7 +106,10 @@ const Entities = {
     this.rushTimer = GAME_CONFIG.RUSH.duration;
     SoundFX.playRushStart();
     Renderer.spawnBurst(0.5, 0, "confetti", 35);
-    this.addFloatingText(0.5, 0, "🔥 ESPORTS RUSH 2X CASH!", "#ff2e97");
+    const label = this.isAdBoostActive()
+      ? "🔥⚡ MEGA 4X RUSH ACTIVE!"
+      : "🔥 ESPORTS RUSH 2X CASH!";
+    this.addFloatingText(0.5, 0, label, "#ff2e97");
     return true;
   },
 
@@ -247,11 +296,10 @@ const Entities = {
   },
 
   update(dt) {
-    if (this.rushTimer > 0) {
-      this.rushTimer = Math.max(0, this.rushTimer - dt);
-    }
+    if (this.rushTimer > 0) this.rushTimer = Math.max(0, this.rushTimer - dt);
+    if (this.adBoostTimer > 0) this.adBoostTimer = Math.max(0, this.adBoostTimer - dt);
+    if (this.freeCashCooldown > 0) this.freeCashCooldown = Math.max(0, this.freeCashCooldown - dt);
 
-    // Spawn faster as you expand into Zone 2, Zone 3, and Zone 4!
     const wifiLvl = GameState.data.cafe.wifi;
     const extraZones = GameState.getUnlockedZoneCount() - 1;
     const rushFactor = this.isRushActive() ? 0.65 : 1.0;
@@ -393,10 +441,10 @@ const Entities = {
       }
     }
 
-    const rushOn = this.isRushActive();
-    if (rushOn) {
-      payout *= GAME_CONFIG.RUSH.multiplier;
-    } else {
+    const totalMult = this.getTotalCashMultiplier();
+    payout *= totalMult;
+
+    if (!this.isRushActive()) {
       GameState.addHype(GAME_CONFIG.RUSH.hypePerSession);
     }
 
@@ -404,17 +452,22 @@ const Entities = {
     GameState.data.stats.gamersServed += 1;
 
     SoundFX.playCoin();
-    Renderer.spawnCoins(cfg.x, cfg.z, rushOn ? 10 : snackTip ? 8 : 5);
-    this.addFloatingText(
-      cfg.x,
-      cfg.z,
-      rushOn
-        ? `🔥 +$${GameState.formatCash(payout)} (2X!)`
-        : snackTip
-        ? `+$${GameState.formatCash(payout)} TIP!`
-        : `+$${GameState.formatCash(payout)}`,
-      rushOn ? "#ff2e97" : snackTip ? "#ffd166" : "#22ff88"
-    );
+    Renderer.spawnCoins(cfg.x, cfg.z, totalMult >= 4 ? 14 : totalMult >= 2 ? 10 : snackTip ? 8 : 5);
+
+    let popText = `+$${GameState.formatCash(payout)}`;
+    let popColor = "#22ff88";
+    if (totalMult >= 4) {
+      popText = `🔥⚡ +$${GameState.formatCash(payout)} (4X!)`;
+      popColor = "#00f0ff";
+    } else if (totalMult === 2) {
+      popText = `⚡ +$${GameState.formatCash(payout)} (2X!)`;
+      popColor = "#ff2e97";
+    } else if (snackTip) {
+      popText = `+$${GameState.formatCash(payout)} TIP!`;
+      popColor = "#ffd166";
+    }
+
+    this.addFloatingText(cfg.x, cfg.z, popText, popColor);
 
     st.sessionsSinceClean += 1;
     if (st.sessionsSinceClean >= 3) st.needsClean = true;
@@ -438,22 +491,21 @@ const Entities = {
 
   finishSnackOrder(customer) {
     const sb = GAME_CONFIG.SNACK_BAR;
-    let payout = GameState.getSnackBarIncome();
-    const rushOn = this.isRushActive();
-    if (rushOn) {
-      payout *= GAME_CONFIG.RUSH.multiplier;
-    } else {
+    const totalMult = this.getTotalCashMultiplier();
+    const payout = GameState.getSnackBarIncome() * totalMult;
+
+    if (!this.isRushActive()) {
       GameState.addHype(GAME_CONFIG.RUSH.hypePerSnack);
     }
 
     GameState.addCash(payout);
     GameState.data.stats.snacksServed += 1;
     SoundFX.playCoin();
-    Renderer.spawnCoins(sb.x, sb.z, rushOn ? 8 : 4);
+    Renderer.spawnCoins(sb.x, sb.z, totalMult >= 2 ? 8 : 4);
     this.addFloatingText(
       sb.x,
       sb.z,
-      rushOn ? `☕ +$${GameState.formatCash(payout)} (2X!)` : `☕ +$${GameState.formatCash(payout)}`,
+      totalMult > 1 ? `☕ +$${GameState.formatCash(payout)} (${totalMult}X!)` : `☕ +$${GameState.formatCash(payout)}`,
       "#facc15"
     );
 
