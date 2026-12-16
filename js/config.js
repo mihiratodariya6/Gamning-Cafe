@@ -1,19 +1,18 @@
 const GAME_CONFIG = {
-  WIDTH: 400,
-  HEIGHT: 520,
-  SAVE_KEY: "neon_gaming_cafe_v1",
+  SAVE_KEY: "neon_gaming_cafe_3d_v2",
   MAX_QUEUE: 5,
 
-  DOOR: { x: 340, y: 495 },
-  COUNTER: { x: 115, y: 435, w: 110, h: 42 },
-  CASHIER_POS: { x: 115, y: 402 },
+  // 3D Room World Coordinates (X: left-right, Z: back-front)
+  DOOR: { x: 4.3, z: 5.2 },
+  COUNTER: { x: -1.4, z: 3.7 },
+  CASHIER_POS: { x: -1.4, z: 2.85 },
 
   QUEUE_SPOTS: [
-    { x: 185, y: 455 },
-    { x: 220, y: 455 },
-    { x: 255, y: 455 },
-    { x: 290, y: 455 },
-    { x: 325, y: 455 }
+    { x: -1.4, z: 4.85 },
+    { x: -0.25, z: 4.85 },
+    { x: 0.9, z: 4.85 },
+    { x: 2.05, z: 4.85 },
+    { x: 3.2, z: 4.85 }
   ],
 
   STATIONS: [
@@ -21,73 +20,97 @@ const GAME_CONFIG = {
       id: 0,
       name: "Normal PC #1",
       type: "pc",
-      x: 82,
-      y: 125,
+      x: -2.4,
+      z: -4.2,
+      seatX: -2.4,
+      seatZ: -3.05,
+      rotY: 0,
+      sitRotY: Math.PI,
       unlockCost: 0,
       baseUpgradeCost: 45,
       baseIncome: 18,
       playTime: 4.5,
-      color: "#38bdf8"
+      color: 0x38bdf8
     },
     {
       id: 1,
       name: "Normal PC #2",
       type: "pc",
-      x: 318,
-      y: 125,
+      x: 0.4,
+      z: -4.2,
+      seatX: 0.4,
+      seatZ: -3.05,
+      rotY: 0,
+      sitRotY: Math.PI,
       unlockCost: 90,
       baseUpgradeCost: 70,
-      baseIncome: 24,
+      baseIncome: 25,
       playTime: 4.5,
-      color: "#38bdf8"
+      color: 0x38bdf8
     },
     {
       id: 2,
       name: "RGB Rig #1",
       type: "rgb",
-      x: 82,
-      y: 225,
-      unlockCost: 280,
-      baseUpgradeCost: 140,
+      x: 3.2,
+      z: -4.2,
+      seatX: 3.2,
+      seatZ: -3.05,
+      rotY: 0,
+      sitRotY: Math.PI,
+      unlockCost: 260,
+      baseUpgradeCost: 135,
       baseIncome: 52,
       playTime: 5.0,
-      color: "#c084fc"
+      color: 0xc084fc
     },
     {
       id: 3,
       name: "RGB Rig #2",
       type: "rgb",
-      x: 318,
-      y: 225,
-      unlockCost: 600,
+      x: -3.9,
+      z: -1.1,
+      seatX: -2.75,
+      seatZ: -1.1,
+      rotY: Math.PI / 2,
+      sitRotY: -Math.PI / 2,
+      unlockCost: 580,
       baseUpgradeCost: 240,
-      baseIncome: 80,
+      baseIncome: 82,
       playTime: 5.0,
-      color: "#c084fc"
+      color: 0xa855f7
     },
     {
       id: 4,
       name: "PS5 Lounge",
       type: "ps5",
-      x: 82,
-      y: 325,
-      unlockCost: 1400,
-      baseUpgradeCost: 520,
+      x: -3.9,
+      z: 1.55,
+      seatX: -2.5,
+      seatZ: 1.55,
+      rotY: Math.PI / 2,
+      sitRotY: -Math.PI / 2,
+      unlockCost: 1350,
+      baseUpgradeCost: 500,
       baseIncome: 165,
       playTime: 5.5,
-      color: "#00f0ff"
+      color: 0x00e5ff
     },
     {
       id: 5,
       name: "VR Pro Booth",
       type: "vr",
-      x: 318,
-      y: 325,
-      unlockCost: 3200,
-      baseUpgradeCost: 950,
+      x: 2.7,
+      z: -0.2,
+      seatX: 2.7,
+      seatZ: -0.2,
+      rotY: 0,
+      sitRotY: 0,
+      unlockCost: 3000,
+      baseUpgradeCost: 900,
       baseIncome: 340,
       playTime: 6.0,
-      color: "#ff2e97"
+      color: 0xff2e97
     }
   ],
 
@@ -96,14 +119,14 @@ const GAME_CONFIG = {
       id: "cashier",
       name: "Auto Cashier",
       desc: "Automatically checks in gamers at the counter",
-      baseCost: 180,
+      baseCost: 160,
       maxLevel: 5
     },
     {
       id: "technician",
       name: "Cafe Technician",
-      desc: "Automatically cools & cleans overheated setups",
-      baseCost: 350,
+      desc: "Automatically cools overheated setups",
+      baseCost: 320,
       maxLevel: 5
     }
   ],
@@ -111,23 +134,23 @@ const GAME_CONFIG = {
   CAFE_UPGRADES: [
     {
       id: "wifi",
-      name: "Fiber Wi-Fi",
-      desc: "Attracts gamers faster to your cafe",
-      baseCost: 120,
+      name: "Fiber Wi-Fi Router",
+      desc: "Gamers arrive much faster + installs router on wall",
+      baseCost: 110,
       maxLevel: 6
     },
     {
       id: "ac",
-      name: "Neon AC Cooling",
-      desc: "+20% earnings on every gaming session",
-      baseCost: 220,
+      name: "Split AC Cooling",
+      desc: "+20% earnings per session + installs AC on wall",
+      baseCost: 200,
       maxLevel: 8
     },
     {
       id: "snacks",
-      name: "Energy Drinks & Snacks",
-      desc: "Chance for +50% bonus tip after playing",
-      baseCost: 450,
+      name: "Energy Drinks Machine",
+      desc: "Chance for +50% bonus tip + adds vending machine",
+      baseCost: 420,
       maxLevel: 5
     }
   ]

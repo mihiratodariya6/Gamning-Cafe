@@ -9,15 +9,24 @@
     Renderer.init(canvas);
     UI.init();
 
-    // Pointer (Mouse + Touch) handler
+    // Direct 3D Tap Raycasting
     canvas.addEventListener("pointerdown", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * GAME_CONFIG.WIDTH;
-      const y = ((e.clientY - rect.top) / rect.height) * GAME_CONFIG.HEIGHT;
-      handleCanvasTap(x, y);
+      // Close shop drawer if open when tapping the 3D cafe
+      if (!UI.drawerEl.classList.contains("hidden")) {
+        UI.closeDrawer();
+      }
+
+      const hit = Renderer.pickObject(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (hit.type === "counter") {
+        Entities.checkInFrontCustomer(true);
+      } else if (hit.type === "station") {
+        handleStationTap(hit.id);
+      }
     });
 
-    // Strictly pause when phone/tab is hidden (no background or offline earnings)
+    // Strict No Offline Earning: pause simulation when hidden/locked
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         GameState.save();
@@ -30,51 +39,38 @@
     requestAnimationFrame(loop);
   }
 
-  function handleCanvasTap(x, y) {
-    // 1. Check Billing Counter or Front Queue tap
-    const c = GAME_CONFIG.COUNTER;
-    const hitCounter =
-      x >= c.x - c.w / 2 - 15 &&
-      x <= c.x + c.w / 2 + 85 &&
-      y >= c.y - c.h / 2 - 20 &&
-      y <= c.y + c.h / 2 + 40;
+  function handleStationTap(stationId) {
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    const st = GameState.data.stations[stationId];
 
-    if (hitCounter) {
-      Entities.checkInFrontCustomer(true);
+    if (!st.unlocked) {
+      // Direct tap-to-unlock right inside the 3D room!
+      if (GameState.spendCash(cfg.unlockCost)) {
+        st.unlocked = true;
+        Renderer.syncUpgrades();
+        Renderer.triggerPop(stationId);
+        Entities.addFloatingText(cfg.x, cfg.z, "UNLOCKED!", "#22ff88");
+        UI.renderAll();
+      } else {
+        Entities.addFloatingText(cfg.x, cfg.z, `Need $${GameState.formatCash(cfg.unlockCost)}`, "#ffd166");
+      }
       return;
     }
 
-    // 2. Check Gaming Stations tap
-    for (const cfg of GAME_CONFIG.STATIONS) {
-      const hitStation =
-        x >= cfg.x - 52 &&
-        x <= cfg.x + 52 &&
-        y >= cfg.y - 36 &&
-        y <= cfg.y + 36;
-
-      if (hitStation) {
-        const st = GameState.data.stations[cfg.id];
-        if (!st.unlocked) {
-          Entities.addFloatingText(cfg.x, cfg.y - 10, "Unlock in Setups!", "#ffcc33");
-        } else if (st.needsClean) {
-          Entities.cleanStation(cfg.id);
-        } else if (Entities.occupiedStations[cfg.id]) {
-          Entities.boostStation(cfg.id);
-        }
-        return;
-      }
+    if (st.needsClean) {
+      Entities.cleanStation(stationId);
+    } else if (Entities.occupiedStations[stationId]) {
+      Entities.boostStation(stationId);
     }
   }
 
   function loop(now) {
-    // Pause simulation completely if tab/app is hidden
     if (document.hidden) {
       lastTime = now;
       requestAnimationFrame(loop);
       return;
     }
 
-    // Clamp dt so waking phone never creates offline jump
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
 

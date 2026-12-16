@@ -3,42 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Neon Gaming Cafe Tycoon</title>
+  <title>Gaming Cafe Tycoon 3D</title>
   <link rel="stylesheet" href="css/style.css" />
+  <!-- Three.js 3D Engine (Free CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
   <div id="app">
-    <!-- Top HUD -->
+    <!-- Full-Screen 3D World -->
+    <div id="stage-wrap">
+      <canvas id="game-canvas"></canvas>
+      <!-- Crisp 2D Floating Labels synced to 3D objects -->
+      <div id="world-overlay"></div>
+    </div>
+
+    <!-- Floating Top HUD -->
     <header class="hud">
-      <div class="stat-pill cash-pill">
-        <span class="label">CASH</span>
-        <span id="cash-display">$50</span>
+      <div class="cash-pill">
+        <span class="coin-icon">$</span>
+        <span id="cash-display">50</span>
       </div>
-      <div class="title-badge">
-        <span class="neon-dot"></span>
-        <span>CAFE TYCOON</span>
+
+      <div class="cafe-pill">
+        <span class="dot"></span>
+        <span>GAMING CAFE 3D</span>
       </div>
-      <button id="reset-btn" class="icon-btn" title="Reset Game">↺</button>
+
+      <button id="reset-btn" class="circle-btn" title="Reset Save">↺</button>
     </header>
 
-    <!-- Game Canvas -->
-    <main class="stage-wrap">
-      <canvas id="game-canvas"></canvas>
-      <div id="hint-bar">Tap Counter to check in gamers • Tap red PCs to clean</div>
-    </main>
+    <!-- Floating Helper Pill -->
+    <div id="hint-toast">Tap Counter to check in • Tap glowing Pads to unlock</div>
 
-    <!-- Bottom Upgrade Panel -->
-    <section class="shop-panel">
-      <nav class="shop-tabs">
-        <button class="tab-btn active" data-tab="stations">Setups</button>
-        <button class="tab-btn" data-tab="staff">Staff</button>
-        <button class="tab-btn" data-tab="cafe">Cafe</button>
-      </nav>
+    <!-- Floating Bottom Action Bar (Play Store Style) -->
+    <nav class="bottom-dock">
+      <button class="dock-btn" data-tab="stations">
+        <span class="dock-icon">🖥️</span>
+        <span class="dock-label">Setups</span>
+        <span class="badge-dot" id="dot-stations"></span>
+      </button>
+      <button class="dock-btn" data-tab="staff">
+        <span class="dock-icon">🧑‍💻</span>
+        <span class="dock-label">Staff</span>
+        <span class="badge-dot" id="dot-staff"></span>
+      </button>
+      <button class="dock-btn" data-tab="cafe">
+        <span class="dock-icon">⚡</span>
+        <span class="dock-label">Upgrades</span>
+        <span class="badge-dot" id="dot-cafe"></span>
+      </button>
+    </nav>
+
+    <!-- Slide-Up Upgrade Drawer -->
+    <section id="shop-drawer" class="shop-drawer hidden">
+      <div class="drawer-header">
+        <h2 id="drawer-title">Gaming Setups</h2>
+        <button id="close-drawer" class="close-btn">✕</button>
+      </div>
       <div id="shop-list" class="shop-list"></div>
     </section>
   </div>
 
-  <!-- Scripts in exact order -->
+  <!-- Game Scripts -->
   <script src="js/config.js"></script>
   <script src="js/state.js"></script>
   <script src="js/entities.js"></script>

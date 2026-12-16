@@ -24,7 +24,7 @@ const GameState = {
   },
 
   load() {
-    // Strictly loads saved progress only — ZERO offline earnings calculation
+    // Strictly loads saved state only — ZERO offline earnings
     try {
       const raw = localStorage.getItem(GAME_CONFIG.SAVE_KEY);
       if (!raw) {
@@ -52,7 +52,7 @@ const GameState = {
     try {
       localStorage.setItem(GAME_CONFIG.SAVE_KEY, JSON.stringify(this.data));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
   },
 
@@ -100,8 +100,8 @@ const GameState = {
   },
 
   formatCash(num) {
-    if (num >= 1000000) return "$" + (num / 1000000).toFixed(2) + "M";
-    if (num >= 10000) return "$" + (num / 1000).toFixed(1) + "K";
-    return "$" + Math.floor(num).toLocaleString();
+    if (num >= 1000000) return (num / 1000000).toFixed(2) + "M";
+    if (num >= 10000) return (num / 1000).toFixed(1) + "K";
+    return Math.floor(num).toLocaleString();
   }
 };

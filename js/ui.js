@@ -1,25 +1,40 @@
 const UI = {
-  activeTab: "stations",
+  activeTab: null,
   cashEl: null,
+  drawerEl: null,
+  titleEl: null,
   listEl: null,
+
+  TITLES: {
+    stations: "🖥️ Gaming Setups",
+    staff: "🧑‍💻 Hire Staff",
+    cafe: "⚡ Cafe Upgrades"
+  },
 
   init() {
     this.cashEl = document.getElementById("cash-display");
+    this.drawerEl = document.getElementById("shop-drawer");
+    this.titleEl = document.getElementById("drawer-title");
     this.listEl = document.getElementById("shop-list");
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    document.querySelectorAll(".dock-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        this.activeTab = btn.dataset.tab;
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        this.renderShop();
+        const tab = btn.dataset.tab;
+        if (this.activeTab === tab && !this.drawerEl.classList.contains("hidden")) {
+          this.closeDrawer();
+        } else {
+          this.openDrawer(tab);
+        }
       });
     });
 
+    document.getElementById("close-drawer").addEventListener("click", () => this.closeDrawer());
+
     document.getElementById("reset-btn").addEventListener("click", () => {
-      if (confirm("Reset your Gaming Cafe progress?")) {
+      if (confirm("Reset your 3D Gaming Cafe progress?")) {
         GameState.reset();
         Entities.reset();
+        Renderer.syncUpgrades();
         this.renderAll();
       }
     });
@@ -27,14 +42,49 @@ const UI = {
     this.renderAll();
   },
 
+  openDrawer(tab) {
+    this.activeTab = tab;
+    this.titleEl.textContent = this.TITLES[tab];
+    this.drawerEl.classList.remove("hidden");
+    this.renderShop();
+  },
+
+  closeDrawer() {
+    this.drawerEl.classList.add("hidden");
+  },
+
   renderAll() {
     this.updateCash();
-    this.renderShop();
+    if (this.activeTab) this.renderShop();
   },
 
   updateCash() {
     this.cashEl.textContent = GameState.formatCash(GameState.data.cash);
     this.refreshButtonStates();
+    this.updateRedDots();
+  },
+
+  updateRedDots() {
+    const cash = GameState.data.cash;
+
+    const canStation = GAME_CONFIG.STATIONS.some((cfg) => {
+      const st = GameState.data.stations[cfg.id];
+      return cash >= (st.unlocked ? GameState.getStationUpgradeCost(cfg.id) : cfg.unlockCost);
+    });
+
+    const canStaff = GAME_CONFIG.STAFF.some((cfg) => {
+      const lvl = GameState.data.staff[cfg.id];
+      return lvl < cfg.maxLevel && cash >= GameState.getStaffCost(cfg.id);
+    });
+
+    const canCafe = GAME_CONFIG.CAFE_UPGRADES.some((cfg) => {
+      const lvl = GameState.data.cafe[cfg.id];
+      return lvl < cfg.maxLevel && cash >= GameState.getCafeUpgradeCost(cfg.id);
+    });
+
+    document.getElementById("dot-stations").classList.toggle("show", canStation);
+    document.getElementById("dot-staff").classList.toggle("show", canStaff);
+    document.getElementById("dot-cafe").classList.toggle("show", canCafe);
   },
 
   refreshButtonStates() {
@@ -54,14 +104,16 @@ const UI = {
         if (!st.unlocked) {
           this.appendCard(
             cfg.name,
-            `Earns ${GameState.formatCash(cfg.baseIncome)}/session`,
-            `Unlock ${GameState.formatCash(cfg.unlockCost)}`,
+            `Earns $${GameState.formatCash(cfg.baseIncome)}/session`,
+            `Unlock $${GameState.formatCash(cfg.unlockCost)}`,
             cfg.unlockCost,
             true,
             () => {
               if (GameState.spendCash(cfg.unlockCost)) {
                 st.unlocked = true;
-                Entities.addFloatingText(cfg.x, cfg.y - 20, "UNLOCKED!", "#22ff88");
+                Renderer.syncUpgrades();
+                Renderer.triggerPop(cfg.id);
+                Entities.addFloatingText(cfg.x, cfg.z, "UNLOCKED!", "#22ff88");
                 this.renderAll();
               }
             }
@@ -71,14 +123,15 @@ const UI = {
           const income = GameState.getStationIncome(cfg.id);
           this.appendCard(
             `${cfg.name} (Lv.${st.level})`,
-            `Current: ${GameState.formatCash(income)}/session`,
-            `Up ${GameState.formatCash(upgCost)}`,
+            `Earns $${GameState.formatCash(income)}/session`,
+            `Up $${GameState.formatCash(upgCost)}`,
             upgCost,
             false,
             () => {
               if (GameState.spendCash(upgCost)) {
                 st.level += 1;
-                Entities.addFloatingText(cfg.x, cfg.y - 20, `LV ${st.level}!`, "#00f0ff");
+                Renderer.triggerPop(cfg.id);
+                Entities.addFloatingText(cfg.x, cfg.z, `LEVEL ${st.level}!`, "#38bdf8");
                 this.renderAll();
               }
             }
@@ -93,12 +146,13 @@ const UI = {
         this.appendCard(
           `${cfg.name} ${lvl > 0 ? `(Lv.${lvl})` : ""}`,
           cfg.desc,
-          isMax ? "MAXED" : `${lvl === 0 ? "Hire" : "Up"} ${GameState.formatCash(cost)}`,
+          isMax ? "MAXED" : `${lvl === 0 ? "Hire" : "Up"} $${GameState.formatCash(cost)}`,
           isMax ? null : cost,
           lvl === 0,
           () => {
             if (!isMax && GameState.spendCash(cost)) {
               GameState.data.staff[cfg.id] += 1;
+              Renderer.syncUpgrades();
               this.renderAll();
             }
           }
@@ -112,12 +166,13 @@ const UI = {
         this.appendCard(
           `${cfg.name} (Lv.${lvl}/${cfg.maxLevel})`,
           cfg.desc,
-          isMax ? "MAXED" : `Up ${GameState.formatCash(cost)}`,
+          isMax ? "MAXED" : `Up $${GameState.formatCash(cost)}`,
           isMax ? null : cost,
           false,
           () => {
             if (!isMax && GameState.spendCash(cost)) {
               GameState.data.cafe[cfg.id] += 1;
+              Renderer.syncUpgrades();
               this.renderAll();
             }
           }
