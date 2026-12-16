@@ -22,8 +22,11 @@ const CafeModels = {
 
   buildEnvironment(scene) {
     const env = new THREE.Group();
-    env.add(this.box(36, 0.5, 28, this.std(0x1a2238, 0.9), 3.2, -0.58, 1.5));
-    env.add(this.box(24, 0.12, 17, this.std(0x1e5631, 0.85), 3.2, -0.32, 0.5));
+    const groundMat = this.std(0x1a2238, 0.9);
+    const grassMat = this.std(0x1e5631, 0.85);
+
+    env.add(this.box(36, 0.5, 28, groundMat, 3.2, -0.58, 1.5));
+    env.add(this.box(24, 0.12, 17, grassMat, 3.2, -0.32, 0.5));
 
     const walkMat = this.std(0x64748b, 0.8);
     env.add(this.box(24, 0.14, 2.3, walkMat, 3.2, -0.26, 7.25));
@@ -57,7 +60,7 @@ const CafeModels = {
     ].forEach(([tx, tz]) => this.addOutdoorTree(env, tx, tz));
 
     scene.add(env);
-    return env;
+    return { env, themeMats: { ground: groundMat, grass: grassMat } };
   },
 
   addStreetLamp(parent, x, z) {
@@ -97,21 +100,23 @@ const CafeModels = {
     const neonMats = [];
     scene.add(this.box(11.4, 0.6, 12.2, this.std(0x1e253e, 0.7), 0, -0.31, 0));
 
-    const tileA = this.std(0x354063, 0.62);
-    const tileB = this.std(0x2b3452, 0.62);
+    const floorA = this.std(0x354063, 0.62);
+    const floorB = this.std(0x2b3452, 0.62);
     const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
     for (let ix = -5; ix <= 4; ix++) {
       for (let iz = -5; iz <= 5; iz++) {
-        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? tileA : tileB);
+        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? floorA : floorB);
         tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
         tile.receiveShadow = true;
         scene.add(tile);
       }
     }
 
-    scene.add(this.box(2.1, 0.05, 6.2, this.std(0x232c4d, 0.85), 0.1, 0.01, -0.2));
+    const carpetMat = this.std(0x232c4d, 0.85);
+    scene.add(this.box(2.1, 0.05, 6.2, carpetMat, 0.1, 0.01, -0.2));
+
     const stripMat = this.basic(0x00f0ff);
-    neonMats.push({ mat: stripMat, baseHex: 0x00f0ff, offset: 0.0 });
+    neonMats.push({ mat: stripMat, role: "neon1", baseHex: 0x00f0ff, offset: 0.0 });
     scene.add(this.box(0.06, 0.055, 6.2, stripMat, -1.08, 0.015, -0.2));
     scene.add(this.box(0.06, 0.055, 6.2, stripMat, 1.28, 0.015, -0.2));
 
@@ -127,8 +132,8 @@ const CafeModels = {
 
     const backNeonMat = this.basic(0x00f0ff);
     const leftNeonMat = this.basic(0xff2e97);
-    neonMats.push({ mat: backNeonMat, baseHex: 0x00f0ff, offset: 0.25 });
-    neonMats.push({ mat: leftNeonMat, baseHex: 0xff2e97, offset: 0.5 });
+    neonMats.push({ mat: backNeonMat, role: "neon1", baseHex: 0x00f0ff, offset: 0.25 });
+    neonMats.push({ mat: leftNeonMat, role: "neon2", baseHex: 0xff2e97, offset: 0.5 });
     scene.add(this.box(11.0, 0.09, 0.08, backNeonMat, 0, 2.95, -5.64));
     scene.add(this.box(0.08, 0.09, 11.6, leftNeonMat, -5.34, 2.95, 0));
 
@@ -144,35 +149,33 @@ const CafeModels = {
     this.addPlant(scene, 4.8, -4.8);
     this.addPlant(scene, -4.6, 5.1);
 
-    return { neonMats };
+    return {
+      neonMats,
+      themeMats: { floorA, floorB, carpet: carpetMat, wall: wallMat, trim: trimMat }
+    };
   },
 
-  // STEP 3: 3D Coffee & Snack Bar
   buildSnackBar(scene, interactables) {
     const sb = GAME_CONFIG.SNACK_BAR;
     const root = new THREE.Group();
     root.position.set(sb.x, 0, sb.z);
 
-    // Locked Pad
     const lockedGroup = new THREE.Group();
     const padMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.35, roughness: 0.5 });
     lockedGroup.add(this.box(1.3, 0.08, 2.1, padMat, 0, 0.04, 0));
     lockedGroup.add(this.box(1.38, 0.05, 2.18, new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true }), 0, 0.05, 0));
     root.add(lockedGroup);
 
-    // Unlocked Coffee & Snack Bar
     const unlockedGroup = new THREE.Group();
     unlockedGroup.add(this.box(0.95, 0.9, 2.05, this.std(0x78350f, 0.6), 0, 0.45, 0, true));
     unlockedGroup.add(this.box(1.06, 0.09, 2.15, this.std(0xfef3c7, 0.35), 0, 0.94, 0, true));
     unlockedGroup.add(this.box(0.05, 0.08, 1.9, this.basic(0xfacc15), -0.48, 0.58, 0));
 
-    // Espresso Machine + Cup
     unlockedGroup.add(this.box(0.42, 0.48, 0.52, this.std(0xef4444, 0.25, 0.45), 0.08, 1.22, -0.55, true));
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.14, 8), this.std(0xffffff));
     cup.position.set(-0.22, 1.05, -0.55);
     unlockedGroup.add(cup);
 
-    // Glass Pastry Display + Donuts
     const glassMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, roughness: 0.1 });
     unlockedGroup.add(this.box(0.55, 0.42, 0.85, glassMat, -0.08, 1.2, 0.45));
     [0xff2e97, 0xfacc15, 0x38bdf8].forEach((cHex, i) => {
@@ -182,7 +185,6 @@ const CafeModels = {
       unlockedGroup.add(d);
     });
 
-    // Barista NPC
     const barista = this.buildCharacter(0xf59e0b, true, false);
     barista.position.set(0.7, 0, 0);
     barista.rotation.y = -Math.PI / 2;
@@ -198,7 +200,7 @@ const CafeModels = {
     return { lockedGroup, unlockedGroup };
   },
 
-  buildZone2(scene, interactables) {
+  buildZone2(scene, interactables, sharedWallMat, sharedTrimMat) {
     const lockedGroup = new THREE.Group();
     const unlockedGroup = new THREE.Group();
     const neonMats = [];
@@ -242,12 +244,12 @@ const CafeModels = {
 
     const divMat = this.basic(0xfacc15);
     const backNeon2Mat = this.basic(0xfacc15);
-    neonMats.push({ mat: divMat, baseHex: 0xfacc15, offset: 0.7 });
-    neonMats.push({ mat: backNeon2Mat, baseHex: 0xfacc15, offset: 0.85 });
+    neonMats.push({ mat: divMat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.7 });
+    neonMats.push({ mat: backNeon2Mat, role: "neonZ2", baseHex: 0xfacc15, offset: 0.85 });
 
     unlockedGroup.add(this.box(0.14, 0.06, 11.6, divMat, 5.45, 0.02, 0));
-    unlockedGroup.add(this.box(6.7, 3.2, 0.35, this.std(0x242d4a, 0.6), 9.0, 1.6, -5.85));
-    unlockedGroup.add(this.box(6.8, 0.14, 0.42, this.std(0x3b4875, 0.5), 9.0, 3.25, -5.85));
+    unlockedGroup.add(this.box(6.7, 3.2, 0.35, sharedWallMat, 9.0, 1.6, -5.85));
+    unlockedGroup.add(this.box(6.8, 0.14, 0.42, sharedTrimMat, 9.0, 3.25, -5.85));
     unlockedGroup.add(this.box(6.4, 0.09, 0.08, backNeon2Mat, 9.0, 2.95, -5.64));
 
     this.addWallPoster(unlockedGroup, 8.4, 1.9, -5.65, 0, 0xfacc15, 0x9333ea);
@@ -256,7 +258,7 @@ const CafeModels = {
 
     scene.add(lockedGroup);
     scene.add(unlockedGroup);
-    return { lockedGroup, unlockedGroup, neonMats };
+    return { lockedGroup, unlockedGroup, neonMats, themeMats: { z2A, z2B } };
   },
 
   addWallPoster(parent, x, y, z, rotY, borderHex, artHex) {
@@ -369,7 +371,6 @@ const CafeModels = {
       scr.position.set(mainX, 1.15, -0.34);
       u.add(scr);
 
-      // 2nd Monitor (always on Pro rigs; unlocks at Monitor Lv.3+ on Normal PC)
       const exMon = new THREE.Group();
       const exX = isPro ? 0.24 : 0.32;
       exMon.add(this.box(0.08, 0.2, 0.08, darkMat, exX, 0.88, -0.4));
@@ -531,7 +532,6 @@ const CafeModels = {
   },
 
   buildUpgradeProps(scene) {
-    // 1. Split AC
     const propAC = new THREE.Group();
     propAC.add(this.box(1.75, 0.48, 0.38, this.std(0xffffff, 0.25), 0, 0, 0, true));
     propAC.add(this.box(1.45, 0.08, 0.05, this.basic(0x38bdf8), 0, -0.12, 0.19));
@@ -539,7 +539,6 @@ const CafeModels = {
     propAC.position.set(0.4, 2.35, -5.5);
     scene.add(propAC);
 
-    // 2. Fiber Wi-Fi Router
     const propWifi = new THREE.Group();
     propWifi.add(this.box(0.28, 0.18, 0.62, this.std(0x0f172a)));
     [-0.22, 0.22].forEach((az) => {
@@ -551,7 +550,6 @@ const CafeModels = {
     propWifi.position.set(-5.25, 2.0, -2.7);
     scene.add(propWifi);
 
-    // 3. Energy Drinks Vending Machine
     const propVending = new THREE.Group();
     propVending.add(this.box(0.95, 1.98, 1.18, this.std(0xff2e63, 0.35), 0, 0.99, 0, true));
     propVending.add(this.box(0.06, 1.1, 0.82, this.std(0x0f172a, 0.2), 0.46, 1.24, 0));

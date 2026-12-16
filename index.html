@@ -22,10 +22,10 @@
         <span id="cash-display">50</span>
       </div>
 
-      <div class="cafe-pill">
+      <button id="cafe-name-btn" class="cafe-pill" title="Open World Map">
         <span class="dot"></span>
-        <span>GAMING CAFE</span>
-      </div>
+        <span id="cafe-name-display">STREET CYBER CAFE</span>
+      </button>
 
       <div class="hud-actions">
         <button id="sound-btn" class="circle-btn" title="Toggle Sound">🔊</button>
@@ -33,7 +33,7 @@
       </div>
     </header>
 
-    <!-- STEP 3: Top Mission Bar -->
+    <!-- Top Mission Bar -->
     <div id="mission-bar" class="mission-bar">
       <div class="mission-left">
         <span class="mission-icon">🎯</span>
@@ -45,16 +45,16 @@
       <div id="mission-reward" class="mission-reward">+$120</div>
     </div>
 
-    <!-- STEP 3: Esports Rush 2x Button (Right Side) -->
+    <!-- Esports Rush 2x Button -->
     <button id="rush-btn" class="rush-btn" disabled>
       <div id="rush-fill" class="rush-fill"></div>
       <span id="rush-label">🔥 HYPE 0%</span>
     </button>
 
     <!-- Floating Helper Pill -->
-    <div id="hint-toast">Complete Missions for bonus cash • Tap PCs to upgrade parts</div>
+    <div id="hint-toast">Tap PCs to upgrade parts • Unlock new Cafes in Map</div>
 
-    <!-- Floating Bottom Action Bar -->
+    <!-- Floating Bottom Action Bar (4 Buttons) -->
     <nav class="bottom-dock">
       <button class="dock-btn" data-tab="stations">
         <span class="dock-icon">🖥️</span>
@@ -70,6 +70,11 @@
         <span class="dock-icon">🏗️</span>
         <span class="dock-label">Expand</span>
         <span class="badge-dot" id="dot-cafe"></span>
+      </button>
+      <button class="dock-btn map-dock" id="map-dock-btn">
+        <span class="dock-icon">🗺️</span>
+        <span class="dock-label">Cafes</span>
+        <span class="badge-dot" id="dot-map"></span>
       </button>
     </nav>
 
@@ -97,6 +102,20 @@
       </div>
       <div id="st-parts-list" class="shop-list"></div>
     </section>
+
+    <!-- STEP 4: Multi-Cafe World Map Modal -->
+    <div id="world-map-modal" class="modal-backdrop hidden">
+      <div class="map-card">
+        <div class="map-header">
+          <div>
+            <h3>🗺️ Gaming Cafe Empire</h3>
+            <p class="map-sub">Unlock new locations for massive cash multipliers!</p>
+          </div>
+          <button id="close-map-btn" class="close-btn">✕</button>
+        </div>
+        <div id="map-list" class="map-list"></div>
+      </div>
+    </div>
 
     <!-- VIP Ad Offer Modal -->
     <div id="vip-modal" class="modal-backdrop hidden">

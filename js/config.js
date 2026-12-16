@@ -1,5 +1,6 @@
 const GAME_CONFIG = {
-  SAVE_KEY: "neon_gaming_cafe_3d_v3",
+  SAVE_KEY: "neon_gaming_cafe_3d_v4",
+  LEGACY_SAVE_KEY: "neon_gaming_cafe_3d_v3",
   MAX_QUEUE: 5,
   PATIENCE_SECONDS: 20,
 
@@ -20,7 +21,88 @@ const GAME_CONFIG = {
     { x: 3.2, z: 4.85 }
   ],
 
-  // STEP 3: 3D Coffee & Snack Bar (replaces bench on right side of Zone 1)
+  // STEP 4: Multi-Cafe World Map Locations & 3D Themes
+  CAFES: [
+    {
+      id: "street",
+      name: "Street Cyber Cafe",
+      shortName: "STREET CYBER CAFE",
+      icon: "🌃",
+      desc: "Classic neighborhood gaming cafe with neon vibes.",
+      unlockCost: 0,
+      incomeMult: 1,
+      costMult: 1,
+      badgeBg: "linear-gradient(135deg, #0284c7, #1e1b4b)",
+      theme: {
+        bgCss: "radial-gradient(circle at 50% 35%, #2b3563 0%, #161b33 100%)",
+        ground: 0x1a2238,
+        grass: 0x1e5631,
+        floorA: 0x354063,
+        floorB: 0x2b3452,
+        z2A: 0x3b2f63,
+        z2B: 0x2d244d,
+        carpet: 0x232c4d,
+        wall: 0x242d4a,
+        trim: 0x3b4875,
+        neon1: 0x00f0ff,
+        neon2: 0xff2e97,
+        neonZ2: 0xfacc15
+      }
+    },
+    {
+      id: "mall",
+      name: "Cyber Mall Neon Hub",
+      shortName: "MALL NEON HUB",
+      icon: "🛍️",
+      desc: "Luxury purple & teal mall hub with 3x cash earnings!",
+      unlockCost: 45000,
+      incomeMult: 3,
+      costMult: 2.5,
+      badgeBg: "linear-gradient(135deg, #c026d3, #4c1d95)",
+      theme: {
+        bgCss: "radial-gradient(circle at 50% 35%, #3f1d5c 0%, #170d26 100%)",
+        ground: 0x1f1433,
+        grass: 0x2a234f,
+        floorA: 0x4b3575,
+        floorB: 0x3b2861,
+        z2A: 0x1d4e68,
+        z2B: 0x163d52,
+        carpet: 0x6b21a8,
+        wall: 0x311b52,
+        trim: 0x7e22ce,
+        neon1: 0xff2e97,
+        neon2: 0x00f0ff,
+        neonZ2: 0x22ff88
+      }
+    },
+    {
+      id: "arena",
+      name: "Grand Esports Arena",
+      shortName: "ESPORTS ARENA",
+      icon: "🏆",
+      desc: "Championship black-and-gold stadium with 8x cash!",
+      unlockCost: 250000,
+      incomeMult: 8,
+      costMult: 6,
+      badgeBg: "linear-gradient(135deg, #eab308, #991b1b)",
+      theme: {
+        bgCss: "radial-gradient(circle at 50% 35%, #451a1a 0%, #120c14 100%)",
+        ground: 0x171219,
+        grass: 0x261c24,
+        floorA: 0x2b2533,
+        floorB: 0x1e1a24,
+        z2A: 0x422006,
+        z2B: 0x301704,
+        carpet: 0x7f1d1d,
+        wall: 0x1c1917,
+        trim: 0xb45309,
+        neon1: 0xfacc15,
+        neon2: 0xff3b5c,
+        neonZ2: 0xffe066
+      }
+    }
+  ],
+
   SNACK_BAR: {
     name: "Coffee & Snack Bar",
     desc: "Gamers stop here for coffee & snacks after playing!",
@@ -35,7 +117,6 @@ const GAME_CONFIG = {
     maxLevel: 8
   },
 
-  // STEP 3: Esports Rush Mode (2x Cash + Disco Neon Lights for 20s)
   RUSH: {
     duration: 20,
     multiplier: 2,
@@ -43,7 +124,6 @@ const GAME_CONFIG = {
     hypePerSnack: 10
   },
 
-  // STEP 3: Progressive Top Mission Targets
   MISSIONS: [
     { id: 1, title: "Serve 3 Gamers", type: "gamersServed", target: 3, reward: 120 },
     { id: 2, title: "Upgrade 2 PC Parts", type: "partsUpgraded", target: 2, reward: 180 },

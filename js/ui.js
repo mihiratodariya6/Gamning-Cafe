@@ -2,6 +2,7 @@ const UI = {
   activeTab: null,
   activeStationId: null,
   cashEl: null,
+  cafeNameEl: null,
   drawerEl: null,
   titleEl: null,
   listEl: null,
@@ -10,6 +11,8 @@ const UI = {
   stLvlEl: null,
   stStatsEl: null,
   stPartsListEl: null,
+  worldMapEl: null,
+  mapListEl: null,
   soundBtn: null,
   vipModalEl: null,
   vipRewardEl: null,
@@ -31,6 +34,7 @@ const UI = {
 
   init() {
     this.cashEl = document.getElementById("cash-display");
+    this.cafeNameEl = document.getElementById("cafe-name-display");
     this.drawerEl = document.getElementById("shop-drawer");
     this.titleEl = document.getElementById("drawer-title");
     this.listEl = document.getElementById("shop-list");
@@ -40,6 +44,9 @@ const UI = {
     this.stLvlEl = document.getElementById("st-sheet-lvl");
     this.stStatsEl = document.getElementById("st-sheet-stats");
     this.stPartsListEl = document.getElementById("st-parts-list");
+
+    this.worldMapEl = document.getElementById("world-map-modal");
+    this.mapListEl = document.getElementById("map-list");
 
     this.missionBarEl = document.getElementById("mission-bar");
     this.missionTitleEl = document.getElementById("mission-title");
@@ -61,6 +68,17 @@ const UI = {
       this.soundBtn.textContent = muted ? "🔇" : "🔊";
     });
 
+    // World Map Open/Close Buttons
+    document.getElementById("map-dock-btn").addEventListener("click", () => {
+      SoundFX.unlock();
+      this.openWorldMap();
+    });
+    document.getElementById("cafe-name-btn").addEventListener("click", () => {
+      SoundFX.unlock();
+      this.openWorldMap();
+    });
+    document.getElementById("close-map-btn").addEventListener("click", () => this.closeWorldMap());
+
     this.missionBarEl.addEventListener("click", () => {
       SoundFX.unlock();
       if (!GameState.isMissionReady()) return;
@@ -79,7 +97,7 @@ const UI = {
       if (Entities.activateRush()) this.updateLiveWidgets(true);
     });
 
-    document.querySelectorAll(".dock-btn").forEach((btn) => {
+    document.querySelectorAll(".dock-btn[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         SoundFX.unlock();
         const tab = btn.dataset.tab;
@@ -104,9 +122,10 @@ const UI = {
     document.getElementById("vip-close-btn").addEventListener("click", () => this.closeVipModal());
 
     document.getElementById("reset-btn").addEventListener("click", () => {
-      if (confirm("Reset your 3D Gaming Cafe progress?")) {
+      if (confirm("Reset ALL Cafes and progress?")) {
         this.closeStationSheet();
         this.closeDrawer();
+        this.closeWorldMap();
         GameState.reset();
         Entities.reset();
         Renderer.syncUpgrades();
@@ -118,6 +137,101 @@ const UI = {
     this.renderAll();
   },
 
+  // --- STEP 4: Multi-Cafe World Map ---
+  openWorldMap() {
+    this.closeDrawer();
+    this.closeStationSheet();
+    this.worldMapEl.classList.remove("hidden");
+    this.renderWorldMap();
+  },
+
+  closeWorldMap() {
+    this.worldMapEl.classList.add("hidden");
+  },
+
+  renderWorldMap() {
+    this.mapListEl.innerHTML = "";
+    const activeId = GameState.root.activeCafeId;
+
+    GAME_CONFIG.CAFES.forEach((cafe) => {
+      const unlocked = GameState.isCafeUnlocked(cafe.id);
+      const isCurrent = cafe.id === activeId;
+      const setupsOwned = GameState.getCafeUnlockedSetupCount(cafe.id);
+
+      const item = document.createElement("div");
+      item.className = "map-cafe-item" + (isCurrent ? " active-cafe" : "");
+
+      const top = document.createElement("div");
+      top.className = "map-cafe-top";
+      top.innerHTML = `
+        <div class="map-cafe-left">
+          <div class="map-icon-badge" style="background:${cafe.badgeBg}">${cafe.icon}</div>
+          <div>
+            <div class="map-cafe-title">${cafe.name}</div>
+            <div class="map-cafe-desc">${cafe.desc}</div>
+          </div>
+        </div>
+        <span class="map-mult-pill">${cafe.incomeMult}x CASH</span>
+      `;
+
+      const footer = document.createElement("div");
+      footer.className = "map-cafe-footer";
+
+      const status = document.createElement("span");
+      status.className = "map-status-text";
+      status.textContent = unlocked
+        ? `Setups Owned: ${setupsOwned} / ${GAME_CONFIG.STATIONS.length}`
+        : `Unlock Cost: $${GameState.formatCash(cafe.unlockCost)}`;
+
+      const btn = document.createElement("button");
+      if (isCurrent) {
+        btn.className = "map-action-btn current-btn";
+        btn.textContent = "📍 CURRENT";
+        btn.disabled = true;
+      } else if (unlocked) {
+        btn.className = "map-action-btn travel-btn";
+        btn.textContent = "✈️ Switch";
+        btn.addEventListener("click", () => this.handleCafeTravel(cafe.id, false));
+      } else {
+        btn.className = "map-action-btn unlock-cafe-btn";
+        btn.textContent = `🔓 $${GameState.formatCash(cafe.unlockCost)}`;
+        btn.dataset.cost = cafe.unlockCost;
+        btn.disabled = GameState.data.cash < cafe.unlockCost;
+        btn.addEventListener("click", () => this.handleCafeTravel(cafe.id, true));
+      }
+
+      footer.appendChild(status);
+      footer.appendChild(btn);
+      item.appendChild(top);
+      item.appendChild(footer);
+      this.mapListEl.appendChild(item);
+    });
+  },
+
+  handleCafeTravel(cafeId, isUnlock) {
+    const ok = isUnlock ? GameState.unlockCafe(cafeId) : GameState.switchCafe(cafeId);
+    if (!ok) {
+      SoundFX.playError();
+      return;
+    }
+
+    const cfg = GameState.getActiveCafeConfig();
+    Entities.reset();
+    Renderer.syncUpgrades();
+    Renderer.resize();
+    Renderer.spawnBurst(0.5, 0, "confetti", 32);
+    if (isUnlock) {
+      SoundFX.playRushStart();
+      Entities.addFloatingText(0.5, 0, `${cfg.icon} ${cfg.shortName} OPEN!`, "#fde047");
+    } else {
+      SoundFX.playUnlock();
+      Entities.addFloatingText(0.5, 0, `${cfg.icon} ${cfg.shortName}`, "#38bdf8");
+    }
+
+    this.closeWorldMap();
+    this.renderAll();
+  },
+
   updateLiveWidgets(force = false) {
     const m = GameState.getCurrentMission();
     const prog = Math.min(m.target, GameState.getMissionProgress(m));
@@ -125,7 +239,7 @@ const UI = {
     const rushSec = Math.ceil(Entities.rushTimer);
     const hypePct = Math.floor(GameState.data.hype || 0);
 
-    const hash = `${m.id}_${prog}_${ready}_${rushSec}_${hypePct}`;
+    const hash = `${GameState.root.activeCafeId}_${m.id}_${prog}_${ready}_${rushSec}_${hypePct}`;
     if (!force && hash === this.lastWidgetHash) return;
     this.lastWidgetHash = hash;
 
@@ -268,11 +382,16 @@ const UI = {
   },
 
   renderAll() {
+    const activeCafe = GameState.getActiveCafeConfig();
+    if (this.cafeNameEl) this.cafeNameEl.textContent = activeCafe.shortName;
     this.updateCash();
     this.updateLiveWidgets(true);
     if (this.activeTab && !this.drawerEl.classList.contains("hidden")) this.renderShop();
     if (this.activeStationId !== null && !this.stationSheetEl.classList.contains("hidden")) {
       this.renderStationSheet();
+    }
+    if (!this.worldMapEl.classList.contains("hidden")) {
+      this.renderWorldMap();
     }
   },
 
@@ -315,13 +434,18 @@ const UI = {
         return lvl < cfg.maxLevel && cash >= GameState.getCafeUpgradeCost(cfg.id);
       });
 
+    const canUnlockMap = GAME_CONFIG.CAFES.some(
+      (c) => !GameState.isCafeUnlocked(c.id) && cash >= c.unlockCost
+    );
+
     document.getElementById("dot-stations").classList.toggle("show", canStation);
     document.getElementById("dot-staff").classList.toggle("show", canStaff);
     document.getElementById("dot-cafe").classList.toggle("show", canCafe);
+    document.getElementById("dot-map").classList.toggle("show", canUnlockMap);
   },
 
   refreshButtonStates() {
-    document.querySelectorAll(".buy-btn[data-cost]").forEach((btn) => {
+    document.querySelectorAll(".buy-btn[data-cost], .map-action-btn[data-cost]").forEach((btn) => {
       btn.disabled = GameState.data.cash < Number(btn.dataset.cost);
     });
   },

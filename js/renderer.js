@@ -20,7 +20,9 @@ const Renderer = {
   floatDomMap: new Map(),
   particles: [],
   neonMats: [],
+  themeMats: {},
   neonFill: null,
+  baseNeonFillHex: 0x38bdf8,
 
   zone2: null,
   zone2Pop: 1,
@@ -91,9 +93,20 @@ const Renderer = {
     this.neonFill.position.set(2, 4.5, -1);
     this.scene.add(this.neonFill);
 
-    CafeModels.buildEnvironment(this.scene);
+    const envRes = CafeModels.buildEnvironment(this.scene);
     const shell = CafeModels.buildCafeShell(this.scene);
-    this.zone2 = CafeModels.buildZone2(this.scene, this.interactables);
+    this.zone2 = CafeModels.buildZone2(
+      this.scene,
+      this.interactables,
+      shell.themeMats.wall,
+      shell.themeMats.trim
+    );
+
+    this.themeMats = {
+      ...envRes.themeMats,
+      ...shell.themeMats,
+      ...this.zone2.themeMats
+    };
     this.neonMats = [...shell.neonMats, ...this.zone2.neonMats];
 
     this.snackBar = CafeModels.buildSnackBar(this.scene, this.interactables);
@@ -112,6 +125,32 @@ const Renderer = {
     this.resize();
     window.addEventListener("resize", () => this.resize());
     this.syncUpgrades();
+  },
+
+  // STEP 4: Instantly transforms the entire 3D world to match the active Cafe theme!
+  applyCafeTheme() {
+    const cafeCfg = GameState.getActiveCafeConfig();
+    if (!cafeCfg || !cafeCfg.theme) return;
+    const t = cafeCfg.theme;
+
+    document.body.style.background = t.bgCss;
+    if (this.themeMats.ground) this.themeMats.ground.color.setHex(t.ground);
+    if (this.themeMats.grass) this.themeMats.grass.color.setHex(t.grass);
+    if (this.themeMats.floorA) this.themeMats.floorA.color.setHex(t.floorA);
+    if (this.themeMats.floorB) this.themeMats.floorB.color.setHex(t.floorB);
+    if (this.themeMats.z2A) this.themeMats.z2A.color.setHex(t.z2A);
+    if (this.themeMats.z2B) this.themeMats.z2B.color.setHex(t.z2B);
+    if (this.themeMats.carpet) this.themeMats.carpet.color.setHex(t.carpet);
+    if (this.themeMats.wall) this.themeMats.wall.color.setHex(t.wall);
+    if (this.themeMats.trim) this.themeMats.trim.color.setHex(t.trim);
+
+    this.baseNeonFillHex = t.neon1;
+    this.neonMats.forEach((n) => {
+      n.baseHex = t[n.role] || t.neon1;
+      if (!Entities.isRushActive()) {
+        n.mat.color.setHex(n.baseHex);
+      }
+    });
   },
 
   buildOutsideVipMesh() {
@@ -346,6 +385,8 @@ const Renderer = {
   },
 
   syncUpgrades() {
+    this.applyCafeTheme();
+
     const z2Unlocked = Boolean(GameState.data.expansions.zone2);
     this.zone2.lockedGroup.visible = !z2Unlocked;
     this.zone2.unlockedGroup.visible = z2Unlocked;
@@ -413,8 +454,8 @@ const Renderer = {
       this.neonFill.intensity = 1.45;
     } else {
       this.neonMats.forEach((n) => n.mat.color.setHex(n.baseHex));
-      this.neonFill.color.setHex(0x38bdf8);
-      this.neonFill.intensity = 0.6;
+      this.neonFill.color.setHex(this.baseNeonFillHex);
+      this.neonFill.intensity = 0.65;
     }
 
     if (Math.abs(this.lookX - this.targetLookX) > 0.01) {

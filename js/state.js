@@ -1,5 +1,6 @@
 const GameState = {
-  data: null,
+  root: null,
+  data: null, // Active cafe state (with live shared .cash getter/setter)
 
   createDefaultParts(type) {
     const list = GAME_CONFIG.STATION_PARTS[type] || GAME_CONFIG.STATION_PARTS.pc;
@@ -10,9 +11,9 @@ const GameState = {
     return parts;
   },
 
-  createDefault() {
+  createDefaultCafe(unlocked = false) {
     return {
-      cash: 50,
+      unlocked,
       hype: 0,
       snackBarLevel: 0,
       missionIndex: 0,
@@ -45,46 +46,106 @@ const GameState = {
     };
   },
 
+  mergeCafe(saved, defaultUnlocked) {
+    const def = this.createDefaultCafe(defaultUnlocked);
+    if (!saved) return def;
+    return {
+      unlocked: saved.unlocked !== undefined ? Boolean(saved.unlocked) : defaultUnlocked,
+      hype: typeof saved.hype === "number" ? saved.hype : 0,
+      snackBarLevel: typeof saved.snackBarLevel === "number" ? saved.snackBarLevel : 0,
+      missionIndex: typeof saved.missionIndex === "number" ? saved.missionIndex : 0,
+      stats: { ...def.stats, ...(saved.stats || {}) },
+      expansions: { ...def.expansions, ...(saved.expansions || {}) },
+      stations: def.stations.map((st, idx) => {
+        const s = saved.stations && saved.stations[idx];
+        if (!s) return st;
+        return {
+          ...st,
+          unlocked: Boolean(s.unlocked),
+          sessionsSinceClean: s.sessionsSinceClean || 0,
+          needsClean: Boolean(s.needsClean),
+          parts: { ...st.parts, ...(s.parts || {}) }
+        };
+      }),
+      staff: { ...def.staff, ...(saved.staff || {}) },
+      cafe: { ...def.cafe, ...(saved.cafe || {}) }
+    };
+  },
+
+  createDefaultRoot() {
+    const cafes = {};
+    GAME_CONFIG.CAFES.forEach((c, idx) => {
+      cafes[c.id] = this.createDefaultCafe(idx === 0);
+    });
+    return {
+      cash: 50,
+      activeCafeId: GAME_CONFIG.CAFES[0].id,
+      cafes
+    };
+  },
+
+  bindActiveCafe() {
+    GAME_CONFIG.CAFES.forEach((c) => {
+      const obj = this.root.cafes[c.id];
+      Object.defineProperty(obj, "cash", {
+        get: () => this.root.cash,
+        set: (val) => {
+          this.root.cash = val;
+        },
+        enumerable: false,
+        configurable: true
+      });
+    });
+    if (!this.root.cafes[this.root.activeCafeId]) {
+      this.root.activeCafeId = GAME_CONFIG.CAFES[0].id;
+    }
+    this.data = this.root.cafes[this.root.activeCafeId];
+  },
+
   load() {
     // Strictly loads saved state only — ZERO offline earnings
     try {
-      const raw = localStorage.getItem(GAME_CONFIG.SAVE_KEY);
-      if (!raw) {
-        this.data = this.createDefault();
+      const rawV4 = localStorage.getItem(GAME_CONFIG.SAVE_KEY);
+      if (rawV4) {
+        const parsed = JSON.parse(rawV4);
+        const defRoot = this.createDefaultRoot();
+        const cafes = {};
+        GAME_CONFIG.CAFES.forEach((c, idx) => {
+          cafes[c.id] = this.mergeCafe(parsed.cafes && parsed.cafes[c.id], idx === 0);
+        });
+        this.root = {
+          cash: typeof parsed.cash === "number" ? parsed.cash : defRoot.cash,
+          activeCafeId: parsed.activeCafeId || defRoot.activeCafeId,
+          cafes
+        };
+        this.bindActiveCafe();
         return;
       }
-      const parsed = JSON.parse(raw);
-      const def = this.createDefault();
 
-      this.data = {
-        cash: typeof parsed.cash === "number" ? parsed.cash : def.cash,
-        hype: typeof parsed.hype === "number" ? parsed.hype : 0,
-        snackBarLevel: typeof parsed.snackBarLevel === "number" ? parsed.snackBarLevel : 0,
-        missionIndex: typeof parsed.missionIndex === "number" ? parsed.missionIndex : 0,
-        stats: { ...def.stats, ...(parsed.stats || {}) },
-        expansions: { ...def.expansions, ...(parsed.expansions || {}) },
-        stations: def.stations.map((st, idx) => {
-          const saved = parsed.stations && parsed.stations[idx];
-          if (!saved) return st;
-          return {
-            ...st,
-            unlocked: Boolean(saved.unlocked),
-            sessionsSinceClean: saved.sessionsSinceClean || 0,
-            needsClean: Boolean(saved.needsClean),
-            parts: { ...st.parts, ...(saved.parts || {}) }
-          };
-        }),
-        staff: { ...def.staff, ...(parsed.staff || {}) },
-        cafe: { ...def.cafe, ...(parsed.cafe || {}) }
-      };
+      // Auto-migrate existing v3 Street Cafe progress seamlessly
+      const rawV3 = localStorage.getItem(GAME_CONFIG.LEGACY_SAVE_KEY);
+      if (rawV3) {
+        const old = JSON.parse(rawV3);
+        const defRoot = this.createDefaultRoot();
+        defRoot.cash = typeof old.cash === "number" ? old.cash : 50;
+        defRoot.cafes.street = this.mergeCafe(old, true);
+        this.root = defRoot;
+        this.bindActiveCafe();
+        this.save();
+        return;
+      }
+
+      this.root = this.createDefaultRoot();
+      this.bindActiveCafe();
     } catch {
-      this.data = this.createDefault();
+      this.root = this.createDefaultRoot();
+      this.bindActiveCafe();
     }
   },
 
   save() {
     try {
-      localStorage.setItem(GAME_CONFIG.SAVE_KEY, JSON.stringify(this.data));
+      localStorage.setItem(GAME_CONFIG.SAVE_KEY, JSON.stringify(this.root));
     } catch {
       // Ignore storage quota errors
     }
@@ -92,44 +153,85 @@ const GameState = {
 
   reset() {
     localStorage.removeItem(GAME_CONFIG.SAVE_KEY);
-    this.data = this.createDefault();
+    localStorage.removeItem(GAME_CONFIG.LEGACY_SAVE_KEY);
+    this.root = this.createDefaultRoot();
+    this.bindActiveCafe();
     this.save();
   },
 
   addCash(amount) {
-    this.data.cash += amount;
+    this.root.cash += amount;
   },
 
   spendCash(amount) {
-    if (this.data.cash < amount) return false;
-    this.data.cash -= amount;
+    if (this.root.cash < amount) return false;
+    this.root.cash -= amount;
     this.save();
     return true;
   },
 
-  // --- STEP 3: Hype, Snack Bar & Missions ---
+  // --- STEP 4: Multi-Cafe Helpers ---
+  getActiveCafeConfig() {
+    return GAME_CONFIG.CAFES.find((c) => c.id === this.root.activeCafeId) || GAME_CONFIG.CAFES[0];
+  },
+
+  isCafeUnlocked(cafeId) {
+    return Boolean(this.root.cafes[cafeId] && this.root.cafes[cafeId].unlocked);
+  },
+
+  getCafeUnlockedSetupCount(cafeId) {
+    const c = this.root.cafes[cafeId];
+    if (!c) return 0;
+    return c.stations.filter((s) => s.unlocked).length;
+  },
+
+  unlockCafe(cafeId) {
+    const cfg = GAME_CONFIG.CAFES.find((c) => c.id === cafeId);
+    if (!cfg || this.isCafeUnlocked(cafeId)) return false;
+    if (!this.spendCash(cfg.unlockCost)) return false;
+    this.root.cafes[cafeId].unlocked = true;
+    this.root.activeCafeId = cafeId;
+    this.bindActiveCafe();
+    this.save();
+    return true;
+  },
+
+  switchCafe(cafeId) {
+    if (!this.isCafeUnlocked(cafeId)) return false;
+    if (this.root.activeCafeId === cafeId) return false;
+    this.root.activeCafeId = cafeId;
+    this.bindActiveCafe();
+    this.save();
+    return true;
+  },
+
+  // --- Hype, Snack Bar & Missions (scaled by active cafe multiplier) ---
   addHype(amount) {
     this.data.hype = Math.min(100, (this.data.hype || 0) + amount);
   },
 
   getSnackBarCost() {
     const sb = GAME_CONFIG.SNACK_BAR;
-    if (this.data.snackBarLevel === 0) return sb.unlockCost;
+    const cm = this.getActiveCafeConfig().costMult;
+    if (this.data.snackBarLevel === 0) return Math.round(sb.unlockCost * cm);
     return Math.floor(
-      sb.baseUpgradeCost * Math.pow(1.7, this.data.snackBarLevel - 1) * this.getUpgradePriceFactor()
+      sb.baseUpgradeCost * cm * Math.pow(1.7, this.data.snackBarLevel - 1) * this.getUpgradePriceFactor()
     );
   },
 
   getSnackBarIncome() {
     const sb = GAME_CONFIG.SNACK_BAR;
+    const im = this.getActiveCafeConfig().incomeMult;
     const lvl = Math.max(1, this.data.snackBarLevel);
-    return Math.round(sb.baseIncome * (1 + (lvl - 1) * 0.45));
+    return Math.round(sb.baseIncome * im * (1 + (lvl - 1) * 0.45));
   },
 
   getCurrentMission() {
+    const im = this.getActiveCafeConfig().incomeMult;
     const idx = this.data.missionIndex || 0;
     if (idx < GAME_CONFIG.MISSIONS.length) {
-      return GAME_CONFIG.MISSIONS[idx];
+      const m = GAME_CONFIG.MISSIONS[idx];
+      return { ...m, reward: Math.round(m.reward * im) };
     }
     const extraStep = idx - GAME_CONFIG.MISSIONS.length + 1;
     const target = 30 + extraStep * 20;
@@ -138,7 +240,7 @@ const GameState = {
       title: `Serve ${target} Total Gamers`,
       type: "gamersServed",
       target,
-      reward: 12000 + extraStep * 4000
+      reward: Math.round((12000 + extraStep * 4000) * im)
     };
   },
 
@@ -220,9 +322,7 @@ const GameState = {
   getTotalPartUpgrades() {
     let total = 0;
     this.data.stations.forEach((st) => {
-      if (st.unlocked) {
-        total += this.getStationLevel(st.id) - 1;
-      }
+      if (st.unlocked) total += this.getStationLevel(st.id) - 1;
     });
     return total;
   },
@@ -244,8 +344,9 @@ const GameState = {
     const partsCfg = this.getStationPartsConfig(stationId);
     const pCfg = partsCfg.find((p) => p.id === partId);
     const curLvl = this.getPartLevel(stationId, partId);
+    const cm = this.getActiveCafeConfig().costMult;
     return Math.floor(
-      cfg.basePartCost * pCfg.costWeight * Math.pow(1.62, curLvl - 1) * this.getUpgradePriceFactor()
+      cfg.basePartCost * cm * pCfg.costWeight * Math.pow(1.62, curLvl - 1) * this.getUpgradePriceFactor()
     );
   },
 
@@ -276,9 +377,10 @@ const GameState = {
 
   getStationIncome(stationId) {
     const cfg = GAME_CONFIG.STATIONS[stationId];
+    const im = this.getActiveCafeConfig().incomeMult;
     const partMult = 1 + this.getStationTotalIncomePct(stationId) / 100;
     const acMult = 1 + this.data.cafe.ac * 0.10;
-    return Math.round(cfg.baseIncome * partMult * acMult);
+    return Math.round(cfg.baseIncome * im * partMult * acMult);
   },
 
   getCounterPatience() {
@@ -293,23 +395,28 @@ const GameState = {
   },
 
   getExpansionCost(expId) {
-    return Math.round(GAME_CONFIG.EXPANSIONS[expId].baseCost);
+    const cm = this.getActiveCafeConfig().costMult;
+    return Math.round(GAME_CONFIG.EXPANSIONS[expId].baseCost * cm);
   },
 
   getStationUnlockCost(stationId) {
-    return GAME_CONFIG.STATIONS[stationId].unlockCost;
+    const cfg = GAME_CONFIG.STATIONS[stationId];
+    if (cfg.unlockCost === 0) return 0;
+    return Math.round(cfg.unlockCost * this.getActiveCafeConfig().costMult);
   },
 
   getStaffCost(staffId) {
     const cfg = GAME_CONFIG.STAFF.find((s) => s.id === staffId);
     const lvl = this.data.staff[staffId];
-    return Math.floor(cfg.baseCost * Math.pow(1.9, lvl) * this.getUpgradePriceFactor());
+    const cm = this.getActiveCafeConfig().costMult;
+    return Math.floor(cfg.baseCost * cm * Math.pow(1.9, lvl) * this.getUpgradePriceFactor());
   },
 
   getCafeUpgradeCost(upgId) {
     const cfg = GAME_CONFIG.CAFE_UPGRADES.find((u) => u.id === upgId);
     const lvl = this.data.cafe[upgId];
-    return Math.floor(cfg.baseCost * Math.pow(1.8, lvl) * this.getUpgradePriceFactor());
+    const cm = this.getActiveCafeConfig().costMult;
+    return Math.floor(cfg.baseCost * cm * Math.pow(1.8, lvl) * this.getUpgradePriceFactor());
   },
 
   getVipAdReward() {
