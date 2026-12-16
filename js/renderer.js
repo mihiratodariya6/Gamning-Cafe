@@ -8,7 +8,7 @@ const Renderer = {
   pointer: new THREE.Vector2(),
   time: 0,
 
-  baseDist: 20,
+  baseDist: 21,
   camYaw: 0.74,
   camZoom: 1.0,
 
@@ -40,7 +40,7 @@ const Renderer = {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 140);
 
     // Shared particle geometries
     this.coinGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12);
@@ -57,12 +57,12 @@ const Renderer = {
     this.scene.add(hemi);
 
     const dir = new THREE.DirectionalLight(0xfff5e4, 0.95);
-    dir.position.set(11, 18, 12);
+    dir.position.set(12, 20, 14);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
     dir.shadow.camera.near = 2;
-    dir.shadow.camera.far = 45;
-    const d = 9.5;
+    dir.shadow.camera.far = 55;
+    const d = 13.5;
     dir.shadow.camera.left = -d;
     dir.shadow.camera.right = d;
     dir.shadow.camera.top = d;
@@ -74,10 +74,17 @@ const Renderer = {
     neonFill.position.set(-2, 4, -2);
     this.scene.add(neonFill);
 
-    this.buildRoom();
-    this.buildCounter();
+    // Build Modular 3D World & Detailed Cafe
+    CafeModels.buildEnvironment(this.scene);
+    CafeModels.buildCafeShell(this.scene);
+    CafeModels.buildCounter(this.scene, this.interactables);
     this.buildStations();
-    this.buildProps();
+
+    const props = CafeModels.buildUpgradeProps(this.scene);
+    this.propAC = props.propAC;
+    this.propWifi = props.propWifi;
+    this.propVending = props.propVending;
+
     this.buildStaffMeshes();
 
     this.counterTagEl = document.createElement("div");
@@ -99,17 +106,17 @@ const Renderer = {
     this.camera.updateProjectionMatrix();
 
     const aspect = w / h;
-    this.baseDist = aspect < 0.7 ? Math.min(34, 17.8 / aspect) : aspect < 1.1 ? 23.5 : 19.5;
+    this.baseDist = aspect < 0.7 ? Math.min(36, 19.0 / aspect) : aspect < 1.1 ? 25.0 : 21.5;
     this.updateCamera();
   },
 
   rotateCamera(deltaYaw) {
-    this.camYaw = Math.max(0.32, Math.min(1.2, this.camYaw + deltaYaw));
+    this.camYaw = Math.max(0.28, Math.min(1.25, this.camYaw + deltaYaw));
     this.updateCamera();
   },
 
   zoomCamera(deltaZoom) {
-    this.camZoom = Math.max(0.75, Math.min(1.28, this.camZoom + deltaZoom));
+    this.camZoom = Math.max(0.68, Math.min(1.42, this.camZoom + deltaZoom));
     this.updateCamera();
   },
 
@@ -118,10 +125,10 @@ const Renderer = {
     const horiz = d * 1.06;
     this.camera.position.set(
       Math.sin(this.camYaw) * horiz,
-      d * 0.86,
+      d * 0.85,
       Math.cos(this.camYaw) * horiz
     );
-    this.camera.lookAt(-0.35, 0.25, 0.35);
+    this.camera.lookAt(0.2, 0.25, 0.85);
   },
 
   spawnCoins(x, z, count = 6) {
@@ -172,171 +179,13 @@ const Renderer = {
     }
   },
 
-  buildRoom() {
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(11.4, 0.6, 12.2),
-      new THREE.MeshStandardMaterial({ color: 0x1e253e, roughness: 0.7 })
-    );
-    base.position.set(0, -0.31, 0);
-    base.receiveShadow = true;
-    this.scene.add(base);
-
-    const tileMatA = new THREE.MeshStandardMaterial({ color: 0x354063, roughness: 0.65 });
-    const tileMatB = new THREE.MeshStandardMaterial({ color: 0x2c3554, roughness: 0.65 });
-    const tileGeo = new THREE.BoxGeometry(1.06, 0.04, 1.06);
-
-    for (let ix = -5; ix <= 4; ix++) {
-      for (let iz = -5; iz <= 5; iz++) {
-        const tile = new THREE.Mesh(tileGeo, (ix + iz) % 2 === 0 ? tileMatA : tileMatB);
-        tile.position.set(ix * 1.08 + 0.54, 0, iz * 1.08);
-        tile.receiveShadow = true;
-        this.scene.add(tile);
-      }
-    }
-
-    const carpet = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 0.05, 6.2),
-      new THREE.MeshStandardMaterial({ color: 0x262f52, roughness: 0.8 })
-    );
-    carpet.position.set(0.1, 0.01, -0.2);
-    carpet.receiveShadow = true;
-    this.scene.add(carpet);
-
-    const stripMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    [-1.08, 1.28].forEach((sx) => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 6.2), stripMat);
-      strip.position.set(sx, 0.015, -0.2);
-      this.scene.add(strip);
-    });
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x242d4a, roughness: 0.6 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.5 });
-
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 3.2, 0.35), wallMat);
-    backWall.position.set(0, 1.6, -5.85);
-    backWall.receiveShadow = true;
-    this.scene.add(backWall);
-
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.2, 12.2), wallMat);
-    leftWall.position.set(-5.55, 1.6, 0);
-    leftWall.receiveShadow = true;
-    this.scene.add(leftWall);
-
-    const pinkGlow = new THREE.MeshBasicMaterial({ color: 0xff2e97 });
-    const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-
-    const backNeon = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.09, 0.08), cyanGlow);
-    backNeon.position.set(0, 2.95, -5.64);
-    this.scene.add(backNeon);
-
-    const leftNeon = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 11.6), pinkGlow);
-    leftNeon.position.set(-5.34, 2.95, 0);
-    this.scene.add(leftNeon);
-
-    const backCap = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.14, 0.42), trimMat);
-    backCap.position.set(0, 3.25, -5.85);
-    this.scene.add(backCap);
-
-    const leftCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 12.3), trimMat);
-    leftCap.position.set(-5.55, 3.25, 0);
-    this.scene.add(leftCap);
-
-    const mat = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.06, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0x16c768, roughness: 0.7 })
-    );
-    mat.position.set(GAME_CONFIG.DOOR.x, 0.02, GAME_CONFIG.DOOR.z);
-    mat.receiveShadow = true;
-    this.scene.add(mat);
-
-    this.addPlant(4.6, -4.6);
-    this.addPlant(-4.6, 4.9);
-  },
-
-  addPlant(x, z) {
-    const group = new THREE.Group();
-    const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.24, 0.45, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe07a5f, roughness: 0.7 })
-    );
-    pot.position.y = 0.22;
-    pot.castShadow = true;
-    group.add(pot);
-
-    const bush = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.45, 0),
-      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 })
-    );
-    bush.position.y = 0.72;
-    bush.castShadow = true;
-    group.add(bush);
-
-    group.position.set(x, 0, z);
-    this.scene.add(group);
-  },
-
-  buildCounter() {
-    const c = GAME_CONFIG.COUNTER;
-    const group = new THREE.Group();
-
-    const desk = new THREE.Mesh(
-      new THREE.BoxGeometry(2.5, 0.92, 0.95),
-      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 })
-    );
-    desk.position.y = 0.46;
-    desk.castShadow = true;
-    desk.receiveShadow = true;
-    group.add(desk);
-
-    const top = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 0.08, 1.05),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
-    );
-    top.position.y = 0.95;
-    top.castShadow = true;
-    group.add(top);
-
-    const neon = new THREE.Mesh(
-      new THREE.BoxGeometry(2.3, 0.09, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0x22ff88 })
-    );
-    neon.position.set(0, 0.55, 0.48);
-    group.add(neon);
-
-    const mon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.4, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a })
-    );
-    mon.position.set(0.45, 1.24, -0.05);
-    mon.castShadow = true;
-    group.add(mon);
-
-    const scr = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.46, 0.3),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-    );
-    scr.position.set(0.45, 1.24, 0.0);
-    group.add(scr);
-
-    const hitBox = new THREE.Mesh(
-      new THREE.BoxGeometry(3.2, 2.2, 2.5),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitBox.position.set(0.2, 1.0, 0.65);
-    hitBox.userData = { type: "counter" };
-    group.add(hitBox);
-    this.interactables.push(hitBox);
-
-    group.position.set(c.x, 0, c.z);
-    this.scene.add(group);
-  },
-
   buildStations() {
     GAME_CONFIG.STATIONS.forEach((cfg) => {
       const root = new THREE.Group();
       root.position.set(cfg.x, 0, cfg.z);
       root.rotation.y = cfg.rotY;
 
+      // Locked Floor Pad
       const lockedGroup = new THREE.Group();
       const pad = new THREE.Mesh(
         new THREE.BoxGeometry(1.9, 0.08, 1.5),
@@ -358,121 +207,9 @@ const Renderer = {
       lockedGroup.add(border);
       root.add(lockedGroup);
 
-      const unlockedGroup = new THREE.Group();
-      let screenMat = null;
-      let rgbStripMat = null;
-
-      if (cfg.type === "pc" || cfg.type === "rgb") {
-        const deskColor = cfg.type === "rgb" ? 0x1e1b4b : 0xf8fafc;
-        const desk = new THREE.Mesh(
-          new THREE.BoxGeometry(1.85, 0.78, 0.92),
-          new THREE.MeshStandardMaterial({ color: deskColor, roughness: 0.45 })
-        );
-        desk.position.set(0, 0.39, -0.2);
-        desk.castShadow = true;
-        desk.receiveShadow = true;
-        unlockedGroup.add(desk);
-
-        screenMat = new THREE.MeshBasicMaterial({ color: cfg.color });
-        const monCount = cfg.type === "rgb" ? 2 : 1;
-        for (let m = 0; m < monCount; m++) {
-          const mx = monCount === 2 ? (m === 0 ? -0.35 : 0.35) : -0.1;
-          const bezel = new THREE.Mesh(
-            new THREE.BoxGeometry(0.66, 0.44, 0.07),
-            new THREE.MeshStandardMaterial({ color: 0x0f172a })
-          );
-          bezel.position.set(mx, 1.12, -0.36);
-          bezel.castShadow = true;
-          unlockedGroup.add(bezel);
-
-          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.36), screenMat);
-          scr.position.set(mx, 1.12, -0.32);
-          unlockedGroup.add(scr);
-        }
-
-        const tower = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.56, 0.48),
-          new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3 })
-        );
-        tower.position.set(0.72, 1.06, -0.22);
-        tower.castShadow = true;
-        unlockedGroup.add(tower);
-
-        if (cfg.type === "rgb") {
-          rgbStripMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
-          const strip = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.07, 0.06), rgbStripMat);
-          strip.position.set(0, 0.78, 0.27);
-          unlockedGroup.add(strip);
-        }
-
-        const chairColor = cfg.type === "rgb" ? 0xff2e97 : 0x2596ff;
-        const chair = this.createGamingChair(chairColor);
-        chair.position.set(0, 0, 1.12);
-        unlockedGroup.add(chair);
-      } else if (cfg.type === "ps5") {
-        const stand = new THREE.Mesh(
-          new THREE.BoxGeometry(2.0, 0.55, 0.65),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b })
-        );
-        stand.position.set(0, 0.275, -0.35);
-        stand.castShadow = true;
-        unlockedGroup.add(stand);
-
-        screenMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
-        const tv = new THREE.Mesh(
-          new THREE.BoxGeometry(1.55, 0.9, 0.08),
-          new THREE.MeshStandardMaterial({ color: 0x090d16 })
-        );
-        tv.position.set(0, 1.15, -0.45);
-        tv.castShadow = true;
-        unlockedGroup.add(tv);
-
-        const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.78), screenMat);
-        tvScreen.position.set(0, 1.15, -0.40);
-        unlockedGroup.add(tvScreen);
-
-        const ps5 = new THREE.Mesh(
-          new THREE.BoxGeometry(0.14, 0.42, 0.26),
-          new THREE.MeshStandardMaterial({ color: 0xffffff })
-        );
-        ps5.position.set(0.82, 0.76, -0.3);
-        unlockedGroup.add(ps5);
-
-        const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.75 });
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.4, 0.85), sofaMat);
-        seat.position.set(0, 0.2, 1.38);
-        seat.castShadow = true;
-        unlockedGroup.add(seat);
-
-        const back = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.55, 0.22), sofaMat);
-        back.position.set(0, 0.52, 1.72);
-        back.castShadow = true;
-        unlockedGroup.add(back);
-      } else if (cfg.type === "vr") {
-        const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.15, 1.25, 0.16, 20),
-          new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.35 })
-        );
-        base.position.y = 0.08;
-        base.receiveShadow = true;
-        unlockedGroup.add(base);
-
-        screenMat = new THREE.MeshBasicMaterial({ color: 0xff2e97 });
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.06, 10, 28), screenMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.17;
-        unlockedGroup.add(ring);
-
-        const arch = new THREE.Mesh(
-          new THREE.TorusGeometry(1.15, 0.07, 10, 28, Math.PI),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 })
-        );
-        arch.position.y = 0.15;
-        arch.castShadow = true;
-        unlockedGroup.add(arch);
-      }
-
-      root.add(unlockedGroup);
+      // Detailed Unlocked Setup from CafeModels
+      const built = CafeModels.buildStationMeshes(cfg);
+      root.add(built.unlockedGroup);
 
       const hitBox = new THREE.Mesh(
         new THREE.BoxGeometry(2.15, 2.2, 2.5),
@@ -501,9 +238,9 @@ const Renderer = {
         cfg,
         root,
         lockedGroup,
-        unlockedGroup,
-        screenMat,
-        rgbStripMat,
+        unlockedGroup: built.unlockedGroup,
+        screenMat: built.screenMat,
+        rgbStripMat: built.rgbStripMat,
         popScale: 1,
         tagEl,
         progWrap,
@@ -512,155 +249,13 @@ const Renderer = {
     });
   },
 
-  createGamingChair(colorHex) {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.28, 0.34, 8), dark);
-    base.position.y = 0.17;
-    g.add(base);
-
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.58), mat);
-    seat.position.y = 0.38;
-    seat.castShadow = true;
-    g.add(seat);
-
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 0.12), mat);
-    back.position.set(0, 0.76, 0.24);
-    back.castShadow = true;
-    g.add(back);
-
-    return g;
-  },
-
-  buildProps() {
-    this.propAC = new THREE.Group();
-    const acBody = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.45, 0.36),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
-    );
-    acBody.castShadow = true;
-    this.propAC.add(acBody);
-    const acVent = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 0.08, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-    );
-    acVent.position.set(0, -0.1, 0.18);
-    this.propAC.add(acVent);
-    this.propAC.position.set(0.4, 2.35, -5.5);
-    this.scene.add(this.propAC);
-
-    this.propWifi = new THREE.Group();
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.18, 0.58),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a })
-    );
-    this.propWifi.add(box);
-    const led = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, 0.05, 0.36),
-      new THREE.MeshBasicMaterial({ color: 0x22ff88 })
-    );
-    led.position.set(0.14, 0, 0);
-    this.propWifi.add(led);
-    this.propWifi.position.set(-5.25, 2.0, -2.7);
-    this.scene.add(this.propWifi);
-
-    this.propVending = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 1.95, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0xff2e63, roughness: 0.35 })
-    );
-    body.position.y = 0.98;
-    body.castShadow = true;
-    this.propVending.add(body);
-
-    const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 1.15, 0.85),
-      new THREE.MeshBasicMaterial({ color: 0xa5f3fc })
-    );
-    glass.position.set(0.46, 1.18, 0);
-    this.propVending.add(glass);
-
-    this.propVending.position.set(-4.6, 0, 3.65);
-    this.scene.add(this.propVending);
-  },
-
   buildStaffMeshes() {
-    this.cashierMesh = this.createCharacterMesh(0x16c768, true, false);
+    this.cashierMesh = CafeModels.buildCharacter(0x16c768, true, false);
     this.cashierMesh.position.set(GAME_CONFIG.CASHIER_POS.x, 0, GAME_CONFIG.CASHIER_POS.z);
     this.scene.add(this.cashierMesh);
 
-    this.techMesh = this.createCharacterMesh(0x00d4ff, true, false);
+    this.techMesh = CafeModels.buildCharacter(0x00d4ff, true, false);
     this.scene.add(this.techMesh);
-  },
-
-  createCharacterMesh(shirtColor, isStaff = false, isVip = false) {
-    const group = new THREE.Group();
-
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.32, 0.62, 12),
-      new THREE.MeshStandardMaterial({
-        color: shirtColor,
-        roughness: isVip ? 0.3 : 0.55,
-        metalness: isVip ? 0.4 : 0
-      })
-    );
-    body.position.y = 0.45;
-    body.castShadow = true;
-    group.add(body);
-
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 8), legMat);
-    legL.position.set(-0.11, 0.12, 0);
-    group.add(legL);
-
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 8), legMat);
-    legR.position.set(0.11, 0.12, 0);
-    group.add(legR);
-
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 14, 14),
-      new THREE.MeshStandardMaterial({ color: 0xffd5b0, roughness: 0.6 })
-    );
-    head.position.y = 0.96;
-    head.castShadow = true;
-    group.add(head);
-
-    const band = new THREE.Mesh(
-      new THREE.TorusGeometry(0.27, 0.045, 8, 16, Math.PI),
-      new THREE.MeshStandardMaterial({ color: isStaff || isVip ? 0xfacc15 : 0x0f172a })
-    );
-    band.position.y = 0.99;
-    group.add(band);
-
-    const earMat = new THREE.MeshBasicMaterial({ color: isVip ? 0xffd700 : isStaff ? 0xfacc15 : 0x00f0ff });
-    [-0.27, 0.27].forEach((ex) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), earMat);
-      ear.position.set(ex, 0.96, 0);
-      group.add(ear);
-    });
-
-    if (isVip) {
-      // Golden Crown
-      const crown = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.19, 0.14, 0.16, 6),
-        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x775500, metalness: 0.7, roughness: 0.2 })
-      );
-      crown.position.y = 1.32;
-      group.add(crown);
-
-      // Glowing Golden Floor Halo
-      const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(0.45, 0.04, 8, 24),
-        new THREE.MeshBasicMaterial({ color: 0xffd700 })
-      );
-      halo.rotation.x = Math.PI / 2;
-      halo.position.y = 0.05;
-      group.add(halo);
-    }
-
-    return group;
   },
 
   triggerPop(stationId) {
@@ -719,13 +314,13 @@ const Renderer = {
         this.particles.splice(i, 1);
         continue;
       }
-      p.vy -= 12.5 * dt; // gravity
+      p.vy -= 12.5 * dt;
       p.mesh.position.x += p.vx * dt;
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
       if (p.mesh.position.y < 0.14) {
         p.mesh.position.y = 0.14;
-        p.vy *= -0.45; // bounce!
+        p.vy *= -0.45;
         p.vx *= 0.7;
         p.vz *= 0.7;
       }
@@ -816,7 +411,7 @@ const Renderer = {
       this.techMesh.rotation.y = t.rotY;
     }
 
-    // 5. Sync Customer 3D Meshes & VIP Badges
+    // 5. Sync Customer Meshes & VIP Badges
     const activeIds = new Set();
     const activeVipIds = new Set();
 
@@ -824,7 +419,7 @@ const Renderer = {
       activeIds.add(c.id);
       let mesh = this.customerMeshes.get(c.id);
       if (!mesh) {
-        mesh = this.createCharacterMesh(c.color, false, c.isVip);
+        mesh = CafeModels.buildCharacter(c.color, false, c.isVip);
         this.scene.add(mesh);
         this.customerMeshes.set(c.id, mesh);
       }
