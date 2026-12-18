@@ -1,11 +1,11 @@
 const AdsManager = {
   // Pehla true rakhine APK ma Test Ads confirm karo; Play Store approve thay pachhi false karjo
   CONFIG: {
-    testingMode: true,
+    testingMode: false,
     bannerId: "ca-app-pub-9566636476372749/5091357061",
     interstitialId: "ca-app-pub-9566636476372749/8993099743",
     rewardedId: "ca-app-pub-9566636476372749/4943183251",
-    interstitialCooldownMs: 180000 // Max 1 interstitial every 3 minutes
+    interstitialCooldownMs: 180000
   },
 
   isNative: false,
