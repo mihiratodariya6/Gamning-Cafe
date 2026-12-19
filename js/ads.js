@@ -5,12 +5,19 @@ const AdsManager = {
     bannerId: "ca-app-pub-9566636476372749/5091357061",
     interstitialId: "ca-app-pub-9566636476372749/8993099743",
     rewardedId: "ca-app-pub-9566636476372749/4943183251",
+    gameMonetizeId: "t0tmzz7h2yxsfv9tabi7lzgs9owcf0rb",
     interstitialCooldownMs: 180000,
     retryCooldownMs: 30000
   },
 
   isNative: false,
   adMob: null,
+  gmReady: false,
+  gmAdOpened: false,
+  gmFallbackTimer: null,
+  pendingWebReward: null,
+  prevSoundMuted: null,
+
   isShowing: false,
   rewardedReady: false,
   isPreloadingRewarded: false,
@@ -31,6 +38,80 @@ const AdsManager = {
     this.statusTimeout = setTimeout(() => {
       toast.textContent = "Slide to pan • Pinch to zoom • Watch AD for 2X Cash!";
     }, durationMs);
+  },
+
+  pauseGameAudio() {
+    if (typeof SoundFX === "undefined") return;
+    if (typeof SoundFX.muted === "boolean") {
+      this.prevSoundMuted = SoundFX.muted;
+      SoundFX.muted = true;
+    }
+    if (SoundFX.ctx && SoundFX.ctx.state === "running") {
+      SoundFX.ctx.suspend().catch(() => {});
+    }
+  },
+
+  resumeGameAudio() {
+    if (typeof SoundFX === "undefined") return;
+    if (this.prevSoundMuted !== null && typeof SoundFX.muted === "boolean") {
+      SoundFX.muted = this.prevSoundMuted;
+      this.prevSoundMuted = null;
+    }
+    if (SoundFX.ctx && SoundFX.ctx.state === "suspended") {
+      SoundFX.ctx.resume().catch(() => {});
+    }
+  },
+
+  finishWebAd() {
+    if (this.gmFallbackTimer) {
+      clearTimeout(this.gmFallbackTimer);
+      this.gmFallbackTimer = null;
+    }
+    this.isShowing = false;
+    this.gmAdOpened = false;
+    this.resumeGameAudio();
+
+    const cb = this.pendingWebReward;
+    this.pendingWebReward = null;
+    if (typeof cb === "function") cb();
+  },
+
+  initGameMonetize() {
+    if (document.getElementById("gamemonetize-sdk")) return;
+
+    window.SDK_OPTIONS = {
+      gameId: this.CONFIG.gameMonetizeId,
+      onEvent: (event) => {
+        if (!event || !event.name) return;
+        switch (event.name) {
+          case "SDK_READY":
+            this.gmReady = true;
+            break;
+          case "SDK_GAME_PAUSE":
+            this.gmAdOpened = true;
+            if (this.gmFallbackTimer) {
+              clearTimeout(this.gmFallbackTimer);
+              this.gmFallbackTimer = null;
+            }
+            this.pauseGameAudio();
+            break;
+          case "SDK_GAME_START":
+            this.finishWebAd();
+            break;
+        }
+      }
+    };
+
+    const firstScript = document.getElementsByTagName("script")[0];
+    const sdkScript = document.createElement("script");
+    sdkScript.id = "gamemonetize-sdk";
+    sdkScript.src = "https://api.gamemonetize.com/sdk.js";
+    sdkScript.async = true;
+    if (firstScript && firstScript.parentNode) {
+      firstScript.parentNode.insertBefore(sdkScript, firstScript);
+    } else {
+      document.head.appendChild(sdkScript);
+    }
   },
 
   async init() {
@@ -55,6 +136,9 @@ const AdsManager = {
       } catch (err) {
         console.warn("AdMob init failed:", err);
       }
+    } else {
+      // Web Browser -> Load GameMonetize HTML5 SDK
+      this.initGameMonetize();
     }
   },
 
@@ -109,12 +193,20 @@ const AdsManager = {
     if (now - this.lastInterstitialAt < this.CONFIG.interstitialCooldownMs) return;
     this.lastInterstitialAt = now;
 
-    if (!this.isNative || !this.adMob) return;
-    try {
-      await this.adMob.showInterstitial();
-      this.preloadInterstitial();
-    } catch {
-      // Do not spam immediate retry on failure
+    if (this.isNative) {
+      if (!this.adMob) return;
+      try {
+        await this.adMob.showInterstitial();
+        this.preloadInterstitial();
+      } catch {}
+      return;
+    }
+
+    // Web Interstitial via GameMonetize SDK (user-triggered events only)
+    if (!this.isShowing && typeof window.sdk !== "undefined" && typeof window.sdk.showBanner === "function") {
+      try {
+        window.sdk.showBanner();
+      } catch {}
     }
   },
 
@@ -163,7 +255,30 @@ const AdsManager = {
       return;
     }
 
-    // Browser Test Mode Simulator (3 seconds)
+    // Web Browser -> GameMonetize Real Ad
+    if (typeof window.sdk !== "undefined" && typeof window.sdk.showBanner === "function") {
+      this.isShowing = true;
+      this.gmAdOpened = false;
+      this.pendingWebReward = onReward;
+
+      // Safety fallback if GameMonetize skips ad due to frequency cap
+      this.gmFallbackTimer = setTimeout(() => {
+        if (!this.gmAdOpened && this.isShowing) {
+          this.finishWebAd();
+        }
+      }, 4000);
+
+      try {
+        window.sdk.showBanner();
+        return;
+      } catch (err) {
+        if (this.gmFallbackTimer) clearTimeout(this.gmFallbackTimer);
+        this.pendingWebReward = null;
+        this.isShowing = false;
+      }
+    }
+
+    // Fallback Simulator if SDK is blocked/offline
     this.isShowing = true;
     this.runBrowserAdSim(rewardLabel, () => {
       this.isShowing = false;
