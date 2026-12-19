@@ -1,0 +1,98 @@
+name: Build Play Store Release AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "App Version Name (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Build Web Assets into www/
+        run: npm run build
+
+      - name: Add & Sync Android Platform
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Generate Android App Icon
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          test -f "assets/icon-only.png" || (echo "ERROR: assets/icon-only.png missing!" && exit 1)
+
+          convert assets/icon-only.png -background white -alpha remove -alpha off -bordercolor white -border 2 -fuzz 15% -fill "#0d1326" -draw "color 0,0 floodfill" -shave 2x2 /tmp/app_icon_clean.png
+
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/values" "$RES/mipmap-anydpi-v26"
+          rm -f "$RES"/mipmap-*/ic_launcher*.png "$RES"/mipmap-*/ic_launcher*.webp
+          rm -f "$RES"/drawable*/ic_launcher_foreground.*
+
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <color name="ic_launcher_background">#0d1326</color>\n</resources>\n' > "$RES/values/ic_launcher_background.xml"
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@color/ic_launcher_background"/>\n  <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n' > "$RES/mipmap-anydpi-v26/ic_launcher.xml"
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+          make_icon() {
+            DIR="$RES/mipmap-$1"
+            mkdir -p "$DIR"
+            convert /tmp/app_icon_clean.png -resize "$2x$2!" "$DIR/ic_launcher.png"
+            convert /tmp/app_icon_clean.png -resize "$2x$2!" "$DIR/ic_launcher_round.png"
+            convert -size "$3x$3" xc:"#0d1326" \( /tmp/app_icon_clean.png -resize "$4x$4" \) -gravity center -composite "$DIR/ic_launcher_foreground.png"
+          }
+
+          make_icon mdpi 48 108 74
+          make_icon hdpi 72 162 111
+          make_icon xhdpi 96 216 148
+          make_icon xxhdpi 144 324 222
+          make_icon xxxhdpi 192 432 296
+
+      - name: Inject AdMob App ID into AndroidManifest
+        run: node scripts/inject-admob.js
+
+      - name: Decode Keystore & Build Signed Release AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_STORE_FILE: /tmp/release-keystore.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret missing in GitHub Settings!"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$RELEASE_STORE_FILE"
+          node scripts/configure-release.js
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Upload Signed AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GamingCafeTycoon3D-Release-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
