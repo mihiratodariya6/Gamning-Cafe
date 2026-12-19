@@ -1,17 +1,20 @@
 const AdsManager = {
-  // Pehla true rakhine APK ma Test Ads confirm karo; Play Store approve thay pachhi false karjo
+  // Play Store release mate false; local testing vakhte true rakhvu
   CONFIG: {
     testingMode: false,
     bannerId: "ca-app-pub-9566636476372749/5091357061",
     interstitialId: "ca-app-pub-9566636476372749/8993099743",
     rewardedId: "ca-app-pub-9566636476372749/4943183251",
-    interstitialCooldownMs: 180000
+    interstitialCooldownMs: 180000,
+    retryCooldownMs: 30000
   },
 
   isNative: false,
   adMob: null,
   isShowing: false,
   rewardedReady: false,
+  isPreloadingRewarded: false,
+  rewardedCooldownUntil: 0,
   lastInterstitialAt: 0,
   statusTimeout: null,
 
@@ -40,11 +43,7 @@ const AdsManager = {
     if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()) {
       this.isNative = true;
       this.adMob = cap.Plugins && cap.Plugins.AdMob ? cap.Plugins.AdMob : null;
-
-      if (!this.adMob) {
-        this.showStatus("⚠️ AdMob plugin APK ma load nathi thayu", 5000);
-        return;
-      }
+      if (!this.adMob) return;
 
       try {
         await this.adMob.initialize({
@@ -55,7 +54,6 @@ const AdsManager = {
         this.preloadInterstitial();
       } catch (err) {
         console.warn("AdMob init failed:", err);
-        this.showStatus("⚠️ AdMob init error: " + (err.message || err), 5000);
       }
     }
   },
@@ -77,7 +75,10 @@ const AdsManager = {
   },
 
   async preloadRewarded() {
-    if (!this.isNative || !this.adMob) return;
+    if (!this.isNative || !this.adMob || this.isPreloadingRewarded || this.rewardedReady) return;
+    if (Date.now() < this.rewardedCooldownUntil) return;
+
+    this.isPreloadingRewarded = true;
     try {
       await this.adMob.prepareRewardVideoAd({
         adId: this.CONFIG.rewardedId,
@@ -86,7 +87,10 @@ const AdsManager = {
       this.rewardedReady = true;
     } catch (err) {
       this.rewardedReady = false;
+      this.rewardedCooldownUntil = Date.now() + this.CONFIG.retryCooldownMs;
       console.warn("Rewarded preload failed:", err);
+    } finally {
+      this.isPreloadingRewarded = false;
     }
   },
 
@@ -100,7 +104,6 @@ const AdsManager = {
     } catch {}
   },
 
-  // Gentle Interstitial Ad (only when switching Cafes, max once per 3 mins)
   async showInterstitialIfReady() {
     const now = Date.now();
     if (now - this.lastInterstitialAt < this.CONFIG.interstitialCooldownMs) return;
@@ -111,25 +114,31 @@ const AdsManager = {
       await this.adMob.showInterstitial();
       this.preloadInterstitial();
     } catch {
-      this.preloadInterstitial();
+      // Do not spam immediate retry on failure
     }
   },
 
-  // Rewarded Ad: Real/Test AdMob on Android APK, 3-second Test Preview in Browser
   async showRewarded(rewardLabel, onReward) {
     if (this.isShowing) return;
-    this.isShowing = true;
 
     if (this.isNative) {
       if (!this.adMob) {
-        this.isShowing = false;
-        this.showStatus("⚠️ AdMob plugin missing in APK", 4000);
+        this.showStatus("⏳ Ads unavailable right now.", 3000);
         return;
       }
 
+      const now = Date.now();
+      if (!this.rewardedReady && now < this.rewardedCooldownUntil) {
+        const waitSec = Math.ceil((this.rewardedCooldownUntil - now) / 1000);
+        if (typeof SoundFX !== "undefined") SoundFX.playError();
+        this.showStatus(`⏳ No ad ready yet. Try again in ${waitSec}s`, 3000);
+        return;
+      }
+
+      this.isShowing = true;
       try {
         if (!this.rewardedReady) {
-          this.showStatus("⏳ Ad load thay chhe...", 6000);
+          this.showStatus("⏳ Loading ad...", 5000);
           await this.adMob.prepareRewardVideoAd({
             adId: this.CONFIG.rewardedId,
             isTesting: this.CONFIG.testingMode
@@ -143,19 +152,19 @@ const AdsManager = {
         if (res && typeof onReward === "function") {
           onReward();
         }
-        this.preloadRewarded();
+        setTimeout(() => this.preloadRewarded(), 2000);
       } catch (err) {
         this.isShowing = false;
         this.rewardedReady = false;
+        this.rewardedCooldownUntil = Date.now() + this.CONFIG.retryCooldownMs;
         if (typeof SoundFX !== "undefined") SoundFX.playError();
-        const reason = err && err.message ? err.message : "No fill / Try again";
-        this.showStatus("⚠️ Ad na mali: " + reason, 4500);
-        this.preloadRewarded();
+        this.showStatus("⏳ No ad available right now. Try again shortly!", 3500);
       }
       return;
     }
 
     // Browser Test Mode Simulator (3 seconds)
+    this.isShowing = true;
     this.runBrowserAdSim(rewardLabel, () => {
       this.isShowing = false;
       if (typeof onReward === "function") onReward();
