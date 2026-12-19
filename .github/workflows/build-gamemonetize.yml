@@ -1,0 +1,43 @@
+name: Build GameMonetize ZIP & Images
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pack-gamemonetize:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Build Web Assets into www/
+        run: npm run build
+
+      - name: Create GameMonetize ZIP & 3 JPG Thumbnails
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick zip
+          mkdir -p gamemonetize-pack
+
+          (cd www && zip -r ../gamemonetize-pack/GamingCafeTycoon3D-GameMonetize.zip .)
+
+          test -f "assets/icon-only.png" || (echo "ERROR: assets/icon-only.png missing!" && exit 1)
+          convert assets/icon-only.png -background white -alpha remove -alpha off -bordercolor white -border 2 -fuzz 15% -fill "#0d1326" -draw "color 0,0 floodfill" -shave 2x2 /tmp/gm_icon.png
+
+          convert /tmp/gm_icon.png -resize 512x512! -quality 95 gamemonetize-pack/thumb-512x512.jpg
+          convert -size 512x384 xc:"#0d1326" \( /tmp/gm_icon.png -resize 360x360 \) -gravity center -composite -quality 95 gamemonetize-pack/thumb-512x384.jpg
+          convert -size 512x340 xc:"#0d1326" \( /tmp/gm_icon.png -resize 320x320 \) -gravity center -composite -quality 95 gamemonetize-pack/thumb-512x340.jpg
+
+      - name: Upload GameMonetize Pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameMonetize-Upload-Pack
+          path: gamemonetize-pack/
